@@ -986,6 +986,41 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
         return 'Wallet and ICICI issuer confirmations retained as source evidence linked to one card-payment ledger event';
       }, startedAt);
 
+      pfisPreflightRunCase_(report, 'Cross-channel opposite-flow card payment (-9780.26 OUTFLOW vs +9780.26 INFLOW within 48h) reconciles for ICICI', function () {
+        var before = pfisPreflightCountNonblankKeys_(txSheet, 1);
+        var outflowTxn = '04/10/2026 10:00:00|-9780.26|Amazon Pay|Wallet|UPI|card_payment|ICICI Bank Credit Card Bill|ICICI Bank|ORDERICICI9780|NA';
+        var outflowText = 'Amazon Pay: Your ICICI Bank Credit Card Bill payment of INR 9780.26 is successful on 04/10/2026 10:00:00. Order Id ORDERICICI9780.';
+        var outflow = pfisRouteRequest(pfisPreflightParams_(testToken, {
+          action: 'ingest', sourceType: 'EMAIL', txnString: outflowTxn, originalText: outflowText,
+          sender: 'PFIS TEST AMAZON PAY', subject: 'Payment successful', requestId: 'PFIS-TEST-ICICI-OUTFLOW-9780'
+        }), 'POST');
+        pfisPreflightAssert_(outflow && outflow.success === true && outflow.status === 'ACCEPTED',
+          'Outflow card-payment seed failed: ' + JSON.stringify(outflow));
+
+        var inflowTxn = '05/10/2026 09:30:00|+9780.26|ICICI Bank|Credit Card|Credit Card|card_payment|ICICI Credit Card Bill|ICICI Bank|ICICIREF9780|NA';
+        var inflowText = 'ICICI Bank: Payment of INR 9,780.26 received towards your ICICI Credit Card on 05/10/2026 09:30:00. Reference ICICIREF9780.';
+        var inflow = pfisRouteRequest(pfisPreflightParams_(testToken, {
+          action: 'ingest', sourceType: 'SMS', txnString: inflowTxn, originalText: inflowText,
+          sender: 'ICICI TEST SMS', requestId: 'PFIS-TEST-ICICI-INFLOW-9780'
+        }), 'POST');
+        pfisPreflightAssert_(inflow && inflow.success === true && inflow.status === 'RECONCILED',
+          'Opposite-flow card issuer inflow did not reconcile: ' + JSON.stringify(inflow));
+        pfisPreflightAssert_(inflow.transactionId === outflow.transactionId,
+          'Opposite-flow inflow linked to the wrong transaction.');
+        pfisPreflightAssert_(inflow.paymentEventLinked === true,
+          'Response did not identify payment-event linkage.');
+        pfisPreflightAssert_(inflow.transactionInserted === false,
+          'Opposite-flow inflow inserted a second canonical transaction.');
+        pfisPreflightAssert_(pfisPreflightCountNonblankKeys_(txSheet, 1) === before + 1,
+          'Opposite-flow card payment should produce only one Transaction Log row.');
+
+        var reconciledSource = pfisFindSourceById(inflow.sourceId);
+        pfisPreflightAssert_(!!reconciledSource && reconciledSource.parseStatus === 'RECONCILED' &&
+          reconciledSource.linkedTxnId === outflow.transactionId,
+          'Source Log did not record RECONCILED with Linked Txn ID.');
+        return 'Opposite-flow -9780.26 OUTFLOW and +9780.26 INFLOW within 48h reconciled to one ICICI card_payment event';
+      }, startedAt);
+
       pfisPreflightRunCase_(report, 'Same-channel issuer receipt links when one reference is absent', function () {
         var before = pfisPreflightCountNonblankKeys_(txSheet, 1);
         var firstTxn = '03/10/2026|-1500.00|SBI Card|Credit Card|Credit Card|card_payment|SBI Credit Card Payment|SBI Card|NA|NA';
@@ -1164,7 +1199,7 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
       }, startedAt);
 
       if (duplicateResponse && duplicateResponse.transactionId) {
-          pfisPreflightRunCase_(report, 'Human duplicate resolution updates review state', function () {
+        pfisPreflightRunCase_(report, 'Human duplicate resolution updates review state', function () {
           var response = pfisRouteRequest(pfisPreflightParams_(testToken, {
             action: 'resolveexception', transactionId: duplicateResponse.transactionId,
             resolution: 'CONFIRM_DISTINCT', reason: 'Preflight confirms this represents a separate test transaction',
@@ -1470,18 +1505,21 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
         pfisPreflightAssert_(response && response.success === true, 'Fallback transaction failed to insert: ' + JSON.stringify(response));
         pfisPreflightAssert_(response.transaction && response.transaction.category === 'Food & Dining',
           'Merchant category was not assigned during insertion: ' + JSON.stringify(response.transaction));
-        pfisPreflightAssert_(response.transaction.userNotes === '', 'A purpose was inherited despite the amount rule not matching.');
+        pfisPreflightAssert_(response.transaction.userNotes === '',
+          'A purpose was inherited despite the amount rule not matching.');
         pfisPreflightAssert_(response.transaction.ruleType === 'MERCHANT_CATEGORY_FALLBACK',
           'Insertion did not report merchant-category fallback.');
         pfisPreflightAssert_(response.nextAction === 'ASK_PURPOSE',
           'Transaction-specific rule miss should ask for purpose: ' + response.nextAction);
-        pfisPreflightAssert_(response.requiresPurpose === true, 'Backend did not mark the merchant-rule variance purpose as required.');
-        pfisPreflightAssert_(response.purposeQuestion.indexOf('different') >= 0 ||
-          response.purposeQuestion.indexOf('specific configured rule') >= 0,
+        pfisPreflightAssert_(response.requiresPurpose === true,
+          'Backend did not mark the merchant-rule variance purpose as required.');
+        pfisPreflightAssert_(response.purposeQuestion.indexOf('different') >= 0 || response.purposeQuestion.indexOf('specific configured rule') >= 0,
           'Backend purpose question does not explain the rule mismatch.');
-        pfisPreflightAssert_(response.needsReview === false, 'Missing purpose should not mark the transaction for review.');
+        pfisPreflightAssert_(response.needsReview === false,
+          'Missing purpose should not mark the transaction for review.');
         return 'Insertion retained merchant category, asked the user what the different transaction was for, and kept Needs Review false';
       }, startedAt);
+
       pfisPreflightRunCase_(report, 'isReviewNeeded contract validates types, persists review, exposes queue and supports audited acknowledgement', function () {
         var beforeTransactions = pfisPreflightCountNonblankKeys_(txSheet, 1);
         var beforeSources = pfisPreflightCountPrefixedKeys_(sourceSheet, 1, 'SRC-');
@@ -1489,24 +1527,21 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
         var sampleBody = 'PFIS review flag false-path test: INR 333.21 at Test Merchant on 02/10/2026 13:00:00. Ref UTRREVIEWFALSE333.';
 
         var invalidStringFlag = pfisRouteRequest(pfisPreflightParams_(testToken, {
-          action: 'ingest', sourceType: 'SMS', txnString: sampleTxn,
-          originalText: sampleBody, isReviewNeeded: 'true',
-          requestId: 'PFIS-TEST-REVIEW-INVALID-STRING'
+          action: 'ingest', sourceType: 'SMS', txnString: sampleTxn, originalText: sampleBody,
+          isReviewNeeded: 'true', requestId: 'PFIS-TEST-REVIEW-INVALID-STRING'
         }), 'POST');
         pfisPreflightAssert_(invalidStringFlag.error === 'INVALID_REVIEW_FLAG',
           'String "true" was not rejected as a non-boolean review flag: ' + JSON.stringify(invalidStringFlag));
 
         var deprecatedDeviceFlag = pfisRouteRequest(pfisPreflightParams_(testToken, {
-          action: 'ingest', sourceType: 'SMS', txnString: sampleTxn,
-          originalText: sampleBody, deviceLocked: true,
-          requestId: 'PFIS-TEST-REVIEW-DEVICE-LOCKED'
+          action: 'ingest', sourceType: 'SMS', txnString: sampleTxn, originalText: sampleBody,
+          deviceLocked: true, requestId: 'PFIS-TEST-REVIEW-DEVICE-LOCKED'
         }), 'POST');
         pfisPreflightAssert_(deprecatedDeviceFlag.error === 'UNSUPPORTED_DEVICE_STATE_FIELD',
           'Deprecated deviceLocked field was not rejected: ' + JSON.stringify(deprecatedDeviceFlag));
 
         var flagOnRead = pfisRouteRequest(pfisPreflightParams_(testToken, {
-          action: 'health', isReviewNeeded: true,
-          requestId: 'PFIS-TEST-REVIEW-FLAG-ON-READ'
+          action: 'health', isReviewNeeded: true, requestId: 'PFIS-TEST-REVIEW-FLAG-ON-READ'
         }), 'POST');
         pfisPreflightAssert_(flagOnRead.error === 'REVIEW_FLAG_NOT_ALLOWED_FOR_ACTION',
           'Review flag was silently accepted on a read-only action: ' + JSON.stringify(flagOnRead));
@@ -1517,28 +1552,24 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
           'Invalid/deprecated contract requests wrote a source row.');
 
         var falseResponse = pfisRouteRequest(pfisPreflightParams_(testToken, {
-          action: 'ingest', sourceType: 'SMS', txnString: sampleTxn,
-          originalText: sampleBody, isReviewNeeded: false,
-          requestId: 'PFIS-TEST-REVIEW-FALSE'
+          action: 'ingest', sourceType: 'SMS', txnString: sampleTxn, originalText: sampleBody,
+          isReviewNeeded: false, requestId: 'PFIS-TEST-REVIEW-FALSE'
         }), 'POST');
         pfisPreflightAssert_(falseResponse && falseResponse.success === true && falseResponse.status === 'ACCEPTED',
           'Explicit false request did not ingest normally: ' + JSON.stringify(falseResponse));
         pfisPreflightAssert_(falseResponse.nextAction === 'SHOW_RECEIPT' &&
-          falseResponse.transaction.needsReview === false &&
-          falseResponse.transaction.reviewReason === '',
+          falseResponse.transaction.needsReview === false && falseResponse.transaction.reviewReason === '',
           'isReviewNeeded=false unexpectedly created a review case.');
 
         var reviewTxn = '02/10/2026 13:10:00|-334.22|Axis Bank|Savings Account|UPI|expense|Test Merchant|Test Merchant|UTRREVIEWTRUE334|NA';
         var reviewBody = 'PFIS review flag true-path test: INR 334.22 at Test Merchant on 02/10/2026 13:10:00. Ref UTRREVIEWTRUE334.';
         var reviewResponse = pfisRouteRequest(pfisPreflightParams_(testToken, {
-          action: 'ingest', sourceType: 'SMS', txnString: reviewTxn,
-          originalText: reviewBody, isReviewNeeded: true,
-          requestId: 'PFIS-TEST-REVIEW-TRUE'
+          action: 'ingest', sourceType: 'SMS', txnString: reviewTxn, originalText: reviewBody,
+          isReviewNeeded: true, requestId: 'PFIS-TEST-REVIEW-TRUE'
         }), 'POST');
         pfisPreflightAssert_(reviewResponse && reviewResponse.success === true && reviewResponse.status === 'ACCEPTED',
           'Review-request transaction did not ingest: ' + JSON.stringify(reviewResponse));
-        pfisPreflightAssert_(reviewResponse.nextAction === 'REVIEW' &&
-          reviewResponse.needsReview === true &&
+        pfisPreflightAssert_(reviewResponse.nextAction === 'REVIEW' && reviewResponse.needsReview === true &&
           reviewResponse.reviewRequestStatus === 'APPLIED',
           'Client request did not route to REVIEW: ' + JSON.stringify(reviewResponse));
         pfisPreflightAssert_(reviewResponse.transaction.needsReview === true &&
@@ -1548,8 +1579,7 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
           'Transaction Log review state was not persisted consistently.');
 
         var pending = pfisRouteRequest(pfisPreflightParams_(testToken, {
-          action: 'getpendingreview', limit: 100,
-          requestId: 'PFIS-TEST-REVIEW-PENDING-QUEUE'
+          action: 'getpendingreview', limit: 100, requestId: 'PFIS-TEST-REVIEW-PENDING-QUEUE'
         }), 'POST');
         pfisPreflightAssert_((pending.data || []).some(function (item) {
           return item.transactionId === reviewResponse.transactionId &&
@@ -1559,12 +1589,11 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
         var replayCounts = pfisPreflightCountNonblankKeys_(txSheet, 1);
         var sourceCounts = pfisPreflightCountPrefixedKeys_(sourceSheet, 1, 'SRC-');
         var replay = pfisRouteRequest(pfisPreflightParams_(testToken, {
-          action: 'ingest', sourceType: 'SMS', txnString: reviewTxn,
-          originalText: reviewBody, isReviewNeeded: true,
-          requestId: 'PFIS-TEST-REVIEW-TRUE-REPLAY'
+          action: 'ingest', sourceType: 'SMS', txnString: reviewTxn, originalText: reviewBody,
+          isReviewNeeded: true, requestId: 'PFIS-TEST-REVIEW-TRUE-REPLAY'
         }), 'POST');
-        pfisPreflightAssert_(replay && replay.success === true &&
-          replay.status === 'IDEMPOTENT_REPLAY' && replay.nextAction === 'REVIEW',
+        pfisPreflightAssert_(replay && replay.success === true && replay.status === 'IDEMPOTENT_REPLAY' &&
+          replay.nextAction === 'REVIEW',
           'Review intent did not survive exact replay: ' + JSON.stringify(replay));
         pfisPreflightAssert_(pfisPreflightCountNonblankKeys_(txSheet, 1) === replayCounts &&
           pfisPreflightCountPrefixedKeys_(sourceSheet, 1, 'SRC-') === sourceCounts,
@@ -1576,8 +1605,7 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
           reason: 'Reviewer checked the original source and confirmed the transaction details.',
           actor: 'PFIS TEST REVIEWER', requestId: 'PFIS-TEST-REVIEW-ACK'
         }), 'POST');
-        pfisPreflightAssert_(acknowledged && acknowledged.success === true &&
-          acknowledged.status === 'REVIEW_ACKNOWLEDGED',
+        pfisPreflightAssert_(acknowledged && acknowledged.success === true && acknowledged.status === 'REVIEW_ACKNOWLEDGED',
           'Human acknowledgement failed: ' + JSON.stringify(acknowledged));
         pfisPreflightAssert_(acknowledged.needsReview === false &&
           acknowledged.transaction.reviewStatus === 'Approved' &&
@@ -1603,8 +1631,7 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
         var response = pfisRouteRequest(pfisPreflightParams_(testToken, {
           action: 'ingest', sourceType: 'SMS', txnString: 'invalid-review-only-payload',
           originalText: 'PFIS synthetic source-only review case with unparseable transaction facts.',
-          isReviewNeeded: true, sender: 'PFIS TEST SMS',
-          requestId: 'PFIS-TEST-REVIEW-PARSE-FAILED'
+          isReviewNeeded: true, sender: 'PFIS TEST SMS', requestId: 'PFIS-TEST-REVIEW-PARSE-FAILED'
         }), 'POST');
         pfisPreflightAssert_(response && response.status === 'PARSE_FAILED' &&
           response.reviewRequestStatus === 'SOURCE_ONLY' && !response.transactionId,
@@ -1614,24 +1641,21 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
         pfisPreflightAssert_(pfisPreflightCountPrefixedKeys_(sourceSheet, 1, 'SRC-') === beforeSources + 1,
           'Unparseable alert was not retained as source evidence.');
         var pending = pfisRouteRequest(pfisPreflightParams_(testToken, {
-          action: 'getpendingreview', limit: 100,
-          requestId: 'PFIS-TEST-REVIEW-PARSE-QUEUE'
+          action: 'getpendingreview', limit: 100, requestId: 'PFIS-TEST-REVIEW-PARSE-QUEUE'
         }), 'POST');
         pfisPreflightAssert_((pending.data || []).some(function (item) {
           return item.sourceId === response.sourceId && item.kind === 'source_parse_failure';
         }), 'PARSE_FAILED source was not exposed in the pending review queue.');
         return 'Unparseable alert remains source-only, never becomes a fake ledger row, and is visible in pending review';
       }, startedAt);
-
     } else {
       report.syntheticIntegration.status = 'BLOCKED_AFTER_SMS_INSERTION_FAILURE';
-      pfisPreflightRecord_(report, 'Remaining end-to-end workflow', null,
-        'Skipped because the initial SMS insert failed; no further dependent writes were attempted.', 0);
+      pfisPreflightRecord_(report, 'Remaining end-to-end workflow', null, 'Skipped because the initial SMS insert failed; no further dependent writes were attempted.', 0);
     }
 
-    report.syntheticIntegration.status = report.tests.some(function (t) { return t.status === 'FAIL' && /^Synthetic|^Checkbox|^Partially|^End-to-end|^Legacy|^Delayed|^Exact|^Same-channel exact|^Replay of a suppressed|^Similar|^Cross-channel|^Confirmed|^Human|^Malformed|^Search|^Configured internal|^Merchant rules and Config|^Historical card-payment reclassification|^Blank checkbox cleanup|^Gemini Purpose|^Purpose suggestion|^End-to-end unmatched amount|^Auto Purpose T header|^Different amount reuses|^Conflicting merchant category|^isReviewNeeded contract|^PARSE_FAILED source requested/.test(t.name); })
-      ? 'FAILED' : 'COMPLETED';
-
+    report.syntheticIntegration.status = report.tests.some(function (t) {
+      return t.status === 'FAIL' && /^Synthetic|^Checkbox|^Partially|^End-to-end|^Legacy|^Delayed|^Exact|^Same-channel exact|^Replay of a suppressed|^Similar|^Cross-channel|^Confirmed|^Human|^Malformed|^Search|^Configured internal|^Merchant rules and Config|^Historical card-payment reclassification|^Blank checkbox cleanup|^Gemini Purpose|^Purpose suggestion|^End-to-end unmatched amount|^Auto Purpose T header|^Different amount reuses|^Conflicting merchant category|^isReviewNeeded contract|^PARSE_FAILED source requested/.test(t.name);
+    }) ? 'FAILED' : 'COMPLETED';
   } catch (error) {
     if (error && error.code === 'PFIS_PREFLIGHT_SAFE_STOP') {
       report.stoppedEarly = true;
@@ -1670,10 +1694,10 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
 
   var liveSchemaOk = report.productionSpreadsheet.status === 'SCHEMA_OK_READ_ONLY';
   var testsPassed = report.failed === 0 && !report.stoppedEarly && report.syntheticIntegration.status === 'COMPLETED';
-  report.overallStatus = !testsPassed ? 'FAILED_OR_INCOMPLETE' : (liveSchemaOk ? 'PREFLIGHT_PASSED_STAGING_AND_LIVE_SCHEMA' : 'STAGING_PASSED_LIVE_SCHEMA_NOT_VERIFIED');
+  report.overallStatus = !testsPassed ? 'FAILED_OR_INCOMPLETE' :
+    (liveSchemaOk ? 'PREFLIGHT_PASSED_STAGING_AND_LIVE_SCHEMA' : 'STAGING_PASSED_LIVE_SCHEMA_NOT_VERIFIED');
   report.productionWritePerformed = false;
   report.note = 'A pass means the engine passed this bounded synthetic suite and (if available) the live header/layout check. It does not replace a human-reviewed first production transaction.';
-
   Logger.log('PFIS_PREFLIGHT_REPORT\n' + JSON.stringify(report, null, 2));
   return report;
 }
@@ -1681,7 +1705,6 @@ function PFIS_RUN_ALL_PREFLIGHT_TESTS() {
 function pfisPreflightSetupWorkbook_(spreadsheet) {
   var first = spreadsheet.getSheets()[0];
   first.setName(PFIS_SHEETS.transactions);
-
   var txHeaders = PFIS_TX_HEADERS.concat(PFIS_LEGACY_TX_HEADERS)
     .concat(['Flow Direction', 'Audit Trail', 'Budget Month', 'Income Month']);
   var sourceHeaders = PFIS_SOURCE_HEADERS.slice();
@@ -1717,22 +1740,17 @@ function pfisPreflightSetupWorkbook_(spreadsheet) {
 
   // One deterministic, explicitly synthetic Rule row. N:S match the optional extension contract.
   rulesSheet.getRange(2, 1, 1, ruleHeaders.length).setValues([[
-    true, 'AMOUNT+MERCHANT', 125, 'Test Merchant', 'Food & Dining', 'Test Merchant',
-    'Test purchase', 0, false, 'expense', '', '', 1,
+    true, 'AMOUNT+MERCHANT', 125, 'Test Merchant', 'Food & Dining',
+    'Test Merchant', 'Test purchase', 0, false, 'expense', '', '', 1,
     'TEST-RULE', 'preflight', '', false, 0.95, 'Test purpose'
   ]]);
   rulesSheet.getRange(2, PFIS_RULE_AUTO_PURPOSE_COLUMN).setValue(false);
-
   // Explicit text identity avoids account/card guessing during the test.
   configSheet.getRange(2, 1, 1, configHeaders.length).setValues([[
     'Axis Bank', 'Savings Account', '', '', 'AXIS_SAVINGS', '', 'UPI', false, 1, 'Test Merchant'
   ]]);
-
   categoriesSheet.getRange(2, 1, 4, 2).setValues([
-    ['Food & Dining', true],
-    ['Transport', true],
-    ['Bills & subscription', true],
-    ['Miscellaneous', true]
+    ['Food & Dining', true], ['Transport', true], ['Bills & subscription', true], ['Miscellaneous', true]
   ]);
   SpreadsheetApp.flush();
 }

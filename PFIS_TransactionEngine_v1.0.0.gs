@@ -1375,58 +1375,98 @@ function pfisFindCrossChannelMatch(incoming, sourceType, merchant) {
 }
 
 function pfisFindCardPaymentEventMatch(incoming, rawEvidence, sourceType) {
-  if (pfisNormalizeType(incoming.resolvedType || incoming.type) !== 'card_payment') {
+  const incomingType = pfisNormalizeType(incoming.resolvedType || incoming.type);
+  const incomingMerchantText = pfisCleanText(incoming.canonicalMerchant || incoming.merchant);
+  const isIncomingCardPayment = incomingType === 'card_payment' ||
+    incoming.isCardPayment === true ||
+    /credit card.*bill|payment.*received.*card/i.test(incomingMerchantText);
+  if (!isIncomingCardPayment) {
     return { status: 'NO_MATCH' };
   }
   const normalizedSourceType = pfisNormalizeSourceType(sourceType);
   if (!normalizedSourceType) return { status: 'NO_MATCH' };
   const otherSourceType = normalizedSourceType === 'SMS' ? 'EMAIL' : 'SMS';
-  const incomingIssuer = pfisGetPaymentIssuerKey(rawEvidence, incoming.bank, incoming.merchant, incoming.cardName);
+  const incomingIssuer = pfisGetPaymentIssuerKey(
+    rawEvidence, incoming.bank, incomingMerchantText, incoming.cardName, incoming.account);
   if (!incomingIssuer) return { status: 'NO_MATCH' };
-  const txRows = pfisReadTransactions();
+
+  const incomingAmount = Number(incoming.amount);
+  const incomingDate = pfisParseDateValue(incoming.datetime);
+  if (!isFinite(incomingAmount) || !incomingDate) return { status: 'NO_MATCH' };
+
+  const allTxRows = pfisReadTransactions();
+  const txRows = allTxRows.slice(Math.max(0, allTxRows.length - 200));
   const sourceIndex = pfisBuildSourceIndex();
+  const twoDaysMs = 2 * 24 * 60 * 60 * 1000;
+  const incomingTimeStr = Utilities.formatDate(incomingDate, PFIS_TIME_ZONE, 'HH:mm:ss');
+  const incomingMidnight = incomingTimeStr === '00:00:00' ||
+    pfisString(incoming.datePrecision).toUpperCase() !== 'DATETIME';
   const candidates = [];
+
   txRows.forEach(function (existing) {
-    if (pfisNormalizeType(existing.type) !== 'card_payment') return;
-    if (!pfisSameMoney(existing.amount, incoming.amount)) return;
-    if (!pfisSameCalendarDay(existing.dateTime, incoming.datetime)) return;
+    if (pfisShouldSkipDuplicateAnchor(existing)) return;
+    if (/^rejected/i.test(pfisString(existing.reviewStatus))) return;
+    if (pfisNormalizeType(existing.type) !== 'card_payment' && !pfisTruthy(existing.isCardPayment)) return;
+
+    const existingAmount = Number(existing.amount);
+    if (!isFinite(existingAmount) || Math.abs(Math.abs(existingAmount) - Math.abs(incomingAmount)) >= 1) return;
+
+    const existingDate = pfisParseDateValue(existing.dateTime);
+    if (!existingDate) return;
+    const existingTimeStr = Utilities.formatDate(existingDate, PFIS_TIME_ZONE, 'HH:mm:ss');
+    const hasMidnightPrecision = incomingMidnight || existingTimeStr === '00:00:00';
+    let withinWindow = false;
+    if (hasMidnightPrecision) {
+      const existingDayParts = Utilities.formatDate(existingDate, PFIS_TIME_ZONE, 'yyyy-MM-dd').split('-').map(Number);
+      const incomingDayParts = Utilities.formatDate(incomingDate, PFIS_TIME_ZONE, 'yyyy-MM-dd').split('-').map(Number);
+      const existingDayUtc = Date.UTC(existingDayParts[0], existingDayParts[1] - 1, existingDayParts[2]);
+      const incomingDayUtc = Date.UTC(incomingDayParts[0], incomingDayParts[1] - 1, incomingDayParts[2]);
+      withinWindow = Math.abs(incomingDayUtc - existingDayUtc) <= twoDaysMs;
+    } else {
+      withinWindow = Math.abs(incomingDate.getTime() - existingDate.getTime()) <= twoDaysMs;
+    }
+    if (!withinWindow) return;
+
     const linkedSources = sourceIndex[existing.transactionId] || [];
     const existingSourceTypes = pfisUnique(linkedSources.map(function (s) { return pfisNormalizeSourceType(s.sourceType); }));
-    // This matcher handles issuer/payment-rail confirmation pairs and repeated
-    // same-channel issuer messages. Existing source evidence is mandatory.
-    if (!existingSourceTypes.length) return;
+    const isOppositeFlow = (existingAmount < 0 && incomingAmount > 0) || (existingAmount > 0 && incomingAmount < 0);
+    if (!existingSourceTypes.length && !isOppositeFlow) return;
+
     const hasCrossChannelEvidence = existingSourceTypes.indexOf(otherSourceType) >= 0;
     const isSameChannelIssuerReplay = existingSourceTypes.indexOf(normalizedSourceType) >= 0 &&
       existingSourceTypes.indexOf(otherSourceType) < 0;
-    if (!hasCrossChannelEvidence && !isSameChannelIssuerReplay) return;
-    // Same-channel issuer notifications may be reconciled by calendar day only
-    // when at least one source is date-only. If both have precise times, the
-    // ordinary five-minute transaction matcher must decide instead.
+    if (!hasCrossChannelEvidence && !isSameChannelIssuerReplay && !isOppositeFlow) return;
+
     const hasDateOnlyEvidence = pfisString(incoming.datePrecision).toUpperCase() !== 'DATETIME' ||
       linkedSources.some(function (s) { return pfisString(s.datePrecision).toUpperCase() !== 'DATETIME'; });
-    if (isSameChannelIssuerReplay && !hasDateOnlyEvidence) return;
+    if (isSameChannelIssuerReplay && !isOppositeFlow && !hasDateOnlyEvidence) return;
+
     const existingEvidence = linkedSources.map(function (s) { return s.rawBody || ''; }).join('\n');
-    const existingIssuer = pfisGetPaymentIssuerKey(existingEvidence, existing.bank, existing.merchant, existing.cardName);
+    const existingIssuer = pfisGetPaymentIssuerKey(
+      existingEvidence, existing.bank, existing.merchant, existing.cardName, existing.account);
     if (existingIssuer !== incomingIssuer) return;
+
     const accountA = pfisString(existing.account).toLowerCase();
     const accountB = pfisString(incoming.account).toLowerCase();
     const bothCreditCardAccounts = pfisNormalizeAccountType(existing.accountType) === 'creditcard' &&
       pfisNormalizeAccountType(incoming.accountType) === 'creditcard';
-    // References from a wallet/payment rail and issuer are separate namespaces.
-    // Same-channel issuer messages must not contradict two supplied references.
     const existingRef = pfisNormalizeReference(existing.refNo);
     const incomingRef = pfisNormalizeReference(incoming.refNo);
-    if (isSameChannelIssuerReplay && existingRef && incomingRef && existingRef !== incomingRef) return;
+    if (isSameChannelIssuerReplay && !isOppositeFlow && existingRef && incomingRef && existingRef !== incomingRef) return;
     if (bothCreditCardAccounts && accountA && accountB && accountA !== accountB) return;
     if (bothCreditCardAccounts && existing.cardName && incoming.cardName &&
         pfisNormalizeMerchant(existing.cardName) !== pfisNormalizeMerchant(incoming.cardName)) return;
+
     candidates.push({
       transactionId: existing.transactionId,
-      reason: isSameChannelIssuerReplay
-        ? 'same_channel_card_payment_issuer_amount_day'
-        : 'cross_channel_card_payment_issuer_amount_day'
+      reason: isOppositeFlow
+        ? 'cross_channel_card_payment_opposite_flow_issuer_amount_48h'
+        : (isSameChannelIssuerReplay
+          ? 'same_channel_card_payment_issuer_amount_48h'
+          : 'cross_channel_card_payment_issuer_amount_48h')
     });
   });
+
   const unique = pfisUniqueBy(candidates, 'transactionId');
   if (unique.length === 1) {
     return { status: 'MATCHED', transactionId: unique[0].transactionId, reason: unique[0].reason };
@@ -1438,16 +1478,24 @@ function pfisFindCardPaymentEventMatch(incoming, rawEvidence, sourceType) {
   return { status: 'NO_MATCH' };
 }
 
-function pfisGetPaymentIssuerKey(rawEvidence, bank, merchant, cardName) {
-  const haystack = pfisNormalizeMerchant([rawEvidence, bank, merchant, cardName].filter(Boolean).join(' '));
-  if (!haystack) return '';
-  if (haystack.indexOf('state bank of india') >= 0 || /\bsbi\b/.test(haystack) || haystack.indexOf('sbicard') >= 0) return 'sbi';
-  if (haystack.indexOf('icici') >= 0) return 'icici';
-  if (haystack.indexOf('axis') >= 0) return 'axis';
-  if (haystack.indexOf('hdfc') >= 0) return 'hdfc';
-  if (haystack.indexOf('kotak') >= 0) return 'kotak';
-  if (haystack.indexOf('yes bank') >= 0) return 'yesbank';
-  return '';
+function pfisGetPaymentIssuerKey(rawEvidence, bank, merchant, cardName, account) {
+  function matchIssuer(text) {
+    const haystack = pfisNormalizeMerchant(text);
+    if (!haystack) return '';
+    if (haystack.indexOf('icici') >= 0) return 'icici';
+    if (haystack.indexOf('axis') >= 0) return 'axis';
+    if (haystack.indexOf('hdfc') >= 0) return 'hdfc';
+    if (haystack.indexOf('kotak') >= 0) return 'kotak';
+    if (haystack.indexOf('yes bank') >= 0 || haystack.indexOf('yesbank') >= 0) return 'yesbank';
+    if (haystack.indexOf('state bank of india') >= 0 || /\bsbi\b/.test(haystack) || haystack.indexOf('sbicard') >= 0) return 'sbi';
+    return '';
+  }
+
+  // Check card/merchant context first so a paying bank (e.g. SBI paying an
+  // ICICI Bank Credit Card Bill) does not mask the target card issuer.
+  const cardIssuer = matchIssuer([merchant, cardName].filter(Boolean).join(' '));
+  if (cardIssuer) return cardIssuer;
+  return matchIssuer([bank, account, rawEvidence].filter(Boolean).join(' '));
 }
 
 function pfisLinkPaymentEventSource(match, parsed, evidenceText, params, requestId, sourceType, sourceHash, ruleResult, configResult) {

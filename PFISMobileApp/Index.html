@@ -1,0 +1,3127 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <title>PFIS Vault — Financial Intelligence</title>
+  <style>
+    :root {
+      --bg: #070B14;
+      --surface: #0E1525;
+      --surface-elev: #141E33;
+      --surface-alt: #1E293B;
+      --glass: rgba(14, 21, 37, 0.86);
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-hi: rgba(148, 163, 184, 0.28);
+      --income: #10B981;
+      --expense: #F43F5E;
+      --amber: #F59E0B;
+      --invest: #8B5CF6;
+      --teal: #14B8A6;
+      --transfer: #38BDF8;
+      --accent: #10B981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --radius: 15px;
+      --nav-h: 62px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="light"] {
+      --bg: #F1F5F9;
+      --surface: #FFFFFF;
+      --surface-elev: #F8FAFC;
+      --surface-alt: #E2E8F0;
+      --glass: rgba(255, 255, 255, 0.92);
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: rgba(15, 23, 42, 0.11);
+      --border-hi: rgba(15, 23, 42, 0.22);
+      --accent: #059669;
+      --accent-soft: rgba(5, 150, 105, 0.12);
+    }
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; max-width: 100vw;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg); color: var(--text);
+      line-height: 1.38; font-size: 13px;
+    }
+    body { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 10px) + 24px); }
+    .num { font-variant-numeric: tabular-nums; }
+    .c-income { color: var(--income); }
+    .c-expense { color: var(--expense); }
+    .c-amber { color: var(--amber); }
+    .c-invest { color: var(--invest); }
+    .c-teal { color: var(--teal); }
+    .c-transfer { color: var(--transfer); }
+    .c-muted { color: var(--muted); }
+
+    .app-shell { width: 100%; max-width: 1180px; margin: 0 auto; min-height: 100vh; overflow-x: clip; }
+    .topbar {
+      position: sticky; top: 0; z-index: 35; width: 100%;
+      background: var(--glass); border-bottom: 1px solid var(--border);
+      padding: calc(env(safe-area-inset-top, 4px) + 6px) 12px 7px;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+    .brand { display: flex; flex-direction: column; cursor: pointer; min-width: 0; }
+    .brand-title { font-size: 14px; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .brand-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+    .icon-btn {
+      width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: transform 0.16s var(--ease-out), border-color 0.2s ease, background 0.2s ease;
+    }
+    .icon-btn:active { transform: scale(0.93); }
+    .icon-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .icon-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+    .alert-pill-btn {
+      height: 32px; padding: 0 8px; border-radius: 9px; flex-shrink: 0;
+      border: 1px solid rgba(245, 158, 11, 0.38); background: rgba(245, 158, 11, 0.12);
+      color: var(--amber); font-size: 10px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+      transition: transform 0.16s var(--ease-out);
+    }
+    .alert-pill-btn.clean {
+      border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.12); color: var(--income);
+    }
+    .alert-pill-btn:active { transform: scale(0.95); }
+
+    .filter-strip {
+      display: flex; align-items: center; gap: 6px; margin-top: 6px;
+      overflow-x: auto; scrollbar-width: none; max-width: 100%;
+    }
+    .filter-strip::-webkit-scrollbar { display: none; }
+    .filter-strip select { height: 30px; padding: 4px 8px; font-size: 11px; border-radius: 8px; font-weight: 600; flex-shrink: 0; }
+    #activeFilterChip { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    select, input, textarea {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px; font-size: 12px; font-family: inherit;
+      max-width: 100%;
+    }
+    .pill {
+      padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 11px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      transition: transform 0.15s var(--ease-out), background 0.2s ease;
+    }
+    .pill:active { transform: scale(0.95); }
+    .pill.active { background: var(--accent); color: #070B14; border-color: var(--accent); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px; background: var(--surface-alt); color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.15); color: var(--income); }
+    .badge.warn { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .badge.err { background: rgba(244, 63, 94, 0.16); color: var(--expense); }
+    .badge.inv { background: rgba(139, 92, 246, 0.16); color: var(--invest); }
+    .badge.teal { background: rgba(20, 184, 166, 0.16); color: var(--teal); }
+    .badge.sky { background: rgba(56, 189, 248, 0.16); color: var(--transfer); }
+
+    @keyframes viewFadeSlide {
+      from { opacity: 0; transform: translateY(7px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-animate { animation: viewFadeSlide 0.26s var(--ease-out) both; width: 100%; min-width: 0; }
+
+    .main { width: 100%; padding: 10px 12px 26px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .grid-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; width: 100%; }
+    .ratio-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; width: 100%; }
+    @media (min-width: 768px) {
+      .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .span-2 { grid-column: span 2; }
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+      .ratio-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 11px 12px; min-width: 0; width: 100%;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+    }
+    .kpi-grid .card { padding: 9px 10px; }
+    .kpi-surplus { border-top: 2px solid var(--accent); background: linear-gradient(180deg, rgba(16, 185, 129, 0.06) 0%, var(--surface) 100%); }
+    .kpi-income { border-top: 2px solid var(--income); }
+    .kpi-expense { border-top: 2px solid var(--expense); }
+    .kpi-invest { border-top: 2px solid var(--invest); }
+
+    .ratio-card {
+      background: var(--surface-elev); border: 1px solid var(--border);
+      border-radius: 11px; padding: 9px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+    }
+    .ratio-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-width: 0; }
+    .ratio-name { font-size: 10px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ratio-num { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+    .ratio-sub { font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; }
+    .prog-track { width: 100%; height: 5px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 999px; transition: width 0.6s var(--ease-out); }
+
+    .recon-strip {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+      margin-bottom: 8px; padding: 8px; border-radius: 11px;
+      background: var(--surface-elev); border: 1px solid var(--border); width: 100%;
+    }
+    @media (min-width: 560px) {
+      .recon-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .recon-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .recon-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .recon-val { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .alert-banner-card {
+      background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-width: 0;
+    }
+    .alert-banner-card.err { background: rgba(244, 63, 94, 0.1); border-color: rgba(244, 63, 94, 0.38); }
+
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; min-width: 0; }
+    .card-head.collapsible { cursor: pointer; user-select: none; min-height: 34px; padding: 2px 0; }
+    .card.is-collapsed .card-head { margin-bottom: 0; }
+    .card.is-collapsed .card-body { display: none; }
+    .card-head-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+    .card-head-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .collapse-chevron {
+      width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.2;
+      stroke-linecap: round; stroke-linejoin: round; color: var(--muted); flex-shrink: 0;
+      transition: transform 0.22s var(--ease-out);
+    }
+    .card.is-collapsed .collapse-chevron { transform: rotate(-90deg); }
+    .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .hero-val { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .mini-label { font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .mini-val { font-size: 15px; font-weight: 800; margin-top: 2px; letter-spacing: -0.01em; }
+
+    .echart-box { width: 100%; max-width: 100%; height: 265px; overflow: hidden; }
+    .echart-box.tall { height: 310px; }
+    .echart-box.short { height: 220px; }
+
+    /* Compact Horizontal Month-over-Month Comparison Table */
+    .mom-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .mom-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .mom-table th, .mom-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+    .mom-table th:first-child, .mom-table td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; font-weight: 600; }
+    .mom-table th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .heatmap-legend { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 10px; color: var(--muted); }
+    .legend-scale { display: flex; align-items: center; gap: 4px; }
+    .legend-swatch { width: 11px; height: 9px; border-radius: 3px; display: inline-block; }
+
+    .list { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+    .row-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 9px 0; border-bottom: 1px solid var(--border); cursor: pointer; min-width: 0;
+    }
+    .row-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .row-main { min-width: 0; flex: 1; }
+    .row-title { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
+    .row-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-amt { font-size: 12.5px; font-weight: 700; text-align: right; white-space: nowrap; display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+    .raw-body-box {
+      background: var(--surface-elev); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+      white-space: pre-wrap; word-break: break-word; max-height: 150px; overflow-y: auto;
+      margin-bottom: 10px; color: var(--text);
+    }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; width: 100%; z-index: 35;
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      background: var(--glass); border-top: 1px solid var(--border);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+    }
+    .story-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    @media (min-width: 768px) { .story-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .story-box {
+      background: var(--surface-elev); border: 1px solid var(--border); border-radius: 12px; padding: 10px 11px;
+      display: flex; flex-direction: column; gap: 5px; min-width: 0;
+    }
+    .story-box-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--teal); }
+    .story-bullet { font-size: 11.5px; color: var(--text); line-height: 1.4; margin: 0; padding-left: 14px; }
+    .story-bullet li { margin-bottom: 4px; }
+    .attention-item {
+      background: var(--surface-elev); border: 1px solid var(--border); border-left: 3px solid var(--amber);
+      border-radius: 11px; padding: 9px 11px; display: flex; flex-direction: column; gap: 3px; cursor: pointer;
+    }
+    .attention-item.err { border-left-color: var(--expense); }
+    .attention-item.sky { border-left-color: var(--transfer); }
+    .expand-btn {
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--muted);
+      border-radius: 7px; padding: 2px 7px; font-size: 10px; font-weight: 700; cursor: pointer;
+    }
+    .expand-btn:hover { color: var(--text); border-color: var(--border-hi); }
+    .fs-backdrop {
+      position: fixed; inset: 0; background: var(--bg); z-index: 80;
+      display: none; flex-direction: column; padding: calc(env(safe-area-inset-top, 6px) + 8px) 12px 16px;
+    }
+    .fs-backdrop.open { display: flex; }
+    .fs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .fs-chart { flex: 1; width: 100%; min-height: 68vh; }
+    .sim-slider-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .sim-slider-head { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; border: none; background: transparent; }
+    .report-section { border-bottom: 1px solid var(--border); padding: 10px 0; }
+    .report-section:last-child { border-bottom: none; }
+    .nav-btn {
+      border: none; background: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font-size: 11px; font-weight: 700; cursor: pointer; position: relative;
+      transition: color 0.2s ease;
+    }
+    .nav-btn.active { color: var(--accent); }
+    .nav-btn.active::before {
+      content: ''; position: absolute; top: 0; width: 26px; height: 2.5px;
+      border-radius: 0 0 4px 4px; background: var(--accent);
+    }
+    .nav-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+    .fab {
+      position: fixed; right: 14px;
+      bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 10px) + 12px);
+      width: 50px; height: 50px; border-radius: 50%;
+      background: var(--accent); color: #070B14; border: none;
+      font-size: 25px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.36); z-index: 36;
+      transition: transform 0.16s var(--ease-out);
+    }
+    .fab:active { transform: scale(0.92); }
+
+    .sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68); z-index: 60;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .sheet-backdrop.open { display: flex; }
+    @keyframes sheetSlideUp {
+      from { transform: translateY(20px); opacity: 0.75; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet {
+      width: 100%; max-width: 540px; max-height: 88vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border-hi);
+      border-radius: 18px 18px 0 0;
+      padding: 15px 15px calc(24px + env(safe-area-inset-bottom, 0px));
+      animation: sheetSlideUp 0.22s var(--ease-out) both;
+    }
+    @media (min-width: 768px) {
+      .sheet-backdrop { align-items: center; }
+      .sheet { border-radius: 16px; }
+    }
+    .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .kv { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .form-grid { display: flex; flex-direction: column; gap: 9px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; display: block; }
+    .btn-primary {
+      background: var(--accent); color: #070B14; border: none; border-radius: 10px;
+      padding: 10px 14px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.16); color: var(--expense); border: 1px solid rgba(244, 63, 94, 0.4);
+      border-radius: 10px; padding: 9px 12px; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+    .banner-err {
+      background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.35);
+      border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+
+    .loader-stage {
+      min-height: 60vh; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 14px; padding: 28px 16px; text-align: center;
+    }
+    .pfis-emblem {
+      width: 56px; height: 56px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(56, 189, 248, 0.18));
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 800; color: var(--income);
+      animation: pfisPulse 1.8s infinite ease-in-out;
+    }
+    @keyframes pfisPulse {
+      0% { transform: scale(0.97); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+      60% { transform: scale(1.03); box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.97); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .shimmer-track { width: min(250px, 76vw); height: 5px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; position: relative; }
+    .shimmer-bar {
+      position: absolute; top: 0; left: -45%; width: 45%; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--income), var(--transfer), transparent);
+      animation: pfisShimmer 1.3s infinite ease-in-out;
+    }
+    @keyframes pfisShimmer { 0% { left: -45%; } 100% { left: 105%; } }
+    .loader-title { font-size: 14px; font-weight: 700; color: var(--text); }
+    .loader-status { font-size: 12px; color: var(--muted); min-height: 18px; }
+    details summary { cursor: pointer; font-weight: 600; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand" id="btnSettings" role="button" tabindex="0">
+          <div class="brand-title">PFIS Vault <span class="badge ok">Live</span></div>
+          <div class="brand-sub" id="freshnessLabel">Initializing...</div>
+        </div>
+        <div class="topbar-actions">
+          <button class="alert-pill-btn clean" id="btnReport" aria-label="Executive Report & Presentation Mode" style="border-color:rgba(20,184,166,0.4);background:rgba(20,184,166,0.12);color:var(--teal);">
+            <span>Report</span>
+          </button>
+          <button class="alert-pill-btn clean" id="btnAlertsPill" aria-label="Open Data Integrity Centre">
+            <span id="reconBadgeText">Trust · 0</span>
+          </button>
+          <button class="icon-btn" id="btnSearch" aria-label="Search ledger">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
+          <button class="icon-btn active" id="btnMask" aria-label="Toggle privacy mask">
+            <svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
+          <button class="icon-btn" id="btnRefresh" aria-label="Reload data">
+            <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="filter-strip">
+        <select id="periodSelect" aria-label="Reporting period"></select>
+        <select id="viewModeSelect" aria-label="Accounting view mode">
+          <option value="budget_month">Budget Month</option>
+          <option value="datetime">DateTime (IST)</option>
+          <option value="income_month">Income Month</option>
+        </select>
+        <select id="accountFilterSelect" aria-label="Global account filter">
+          <option value="">All Accounts</option>
+        </select>
+        <span id="activeFilterChip"></span>
+      </div>
+    </header>
+
+    <main class="main" id="mainView"></main>
+
+    <button class="fab" id="btnFab" aria-label="Add manual transaction">+</button>
+
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <button class="nav-btn active" data-tab="flow">
+        <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg>
+        Intel
+      </button>
+      <button class="nav-btn" data-tab="ledger">
+        <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+        Ledger
+      </button>
+      <button class="nav-btn" data-tab="accounts">
+        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        Accounts
+      </button>
+      <button class="nav-btn" data-tab="planning">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+        Planning
+      </button>
+      <button class="nav-btn" data-tab="integrity">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Integrity
+      </button>
+    </nav>
+    <div class="fs-backdrop" id="fsChartModal" role="dialog" aria-modal="true">
+      <div class="fs-head">
+        <strong id="fsChartTitle">Interactive Visualization</strong>
+        <button class="pill active" onclick="closeFullScreenChart()">Close ×</button>
+      </div>
+      <div id="fsChartCanvas" class="fs-chart"></div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <div class="sheet-head">
+        <strong id="sheetTitle">Details</strong>
+        <button class="pill" id="btnCloseSheet">Close</button>
+      </div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const SESSION_TICKET = '<?= sessionTicket ?>';
+    const ECHARTS_BASE_URL = 'https://cdn.jsdelivr.net/npm/';
+    const ECHARTS_ENDPOINT = 'echarts@5/dist/echarts.min.js';
+
+    const LOADING_MESSAGES = [
+      'Loading Transaction Log & Config...',
+      'Building cross-month trajectory...',
+      'Reconciling card cycles & live balances...',
+      'Rendering portrait cockpit...'
+    ];
+
+    function loadCollapsedCards() {
+      try {
+        const raw = localStorage.getItem('pfis_collapsed_cards');
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    const state = {
+      tab: 'flow',
+      period: '',
+      viewMode: 'budget_month',
+      masked: true,
+      maskInitialized: false,
+      theme: localStorage.getItem('pfis_theme') || 'dark',
+      collapsedCards: loadCollapsedCards(),
+      bootstrap: null,
+      echartsReady: false,
+      charts: {},
+      filterCategory: '',
+      filterMerchant: '',
+      filterDate: '',
+      filterAccount: '',
+      trajectoryDrillCat: '',
+      ledgerQuery: '',
+      ledgerType: '',
+      ledgerScope: 'month',
+      ledgerPageSize: 10,
+      ledgerPage: 1,
+      ledgerSubView: 'transactions',
+      simCutDiscPct: 15,
+      simExtraSip: 5000,
+      simExtraDebt: 0,
+      simMajorPurchase: 0,
+      simSavingsTarget: 500000,
+      reportDemoMode: false,
+      loaderTimer: null
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applyTheme(state.theme);
+      bindEvents();
+      loadEChartsScript();
+      loadBootstrap();
+    });
+
+    function loadEChartsScript() {
+      if (window.echarts) { state.echartsReady = true; return; }
+      const s = document.createElement('script');
+      s.src = ECHARTS_BASE_URL + ECHARTS_ENDPOINT;
+      s.async = true;
+      s.onload = () => {
+        state.echartsReady = true;
+        if (state.bootstrap && state.tab === 'flow') renderFlowTab();
+      };
+      document.head.appendChild(s);
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      localStorage.setItem('pfis_theme', state.theme);
+      if (state.bootstrap && state.tab === 'flow') renderFlowTab();
+    }
+
+    function bindEvents() {
+      document.getElementById('btnSearch').addEventListener('click', () => {
+        state.ledgerSubView = 'transactions';
+        switchTab('ledger');
+        setTimeout(() => {
+          const inp = document.getElementById('ledgerSearchInput');
+          if (inp) inp.focus();
+        }, 50);
+      });
+      document.getElementById('btnAlertsPill').addEventListener('click', () => {
+        switchTab('integrity');
+      });
+      document.getElementById('btnReport').addEventListener('click', () => openExecutiveReportSheet());
+      document.getElementById('accountFilterSelect').addEventListener('change', e => {
+        state.filterAccount = e.target.value;
+        renderActiveTab();
+      });
+      document.getElementById('btnMask').addEventListener('click', () => {
+        state.masked = !state.masked;
+        state.maskInitialized = true;
+        document.getElementById('btnMask').classList.toggle('active', state.masked);
+        renderActiveTab();
+      });
+      document.getElementById('btnRefresh').addEventListener('click', () => loadBootstrap(state.period, state.viewMode));
+      document.getElementById('btnSettings').addEventListener('click', openSettingsSheet);
+      document.getElementById('btnFab').addEventListener('click', openCreateSheet);
+      document.getElementById('btnCloseSheet').addEventListener('click', closeSheet);
+      document.getElementById('sheetBackdrop').addEventListener('click', e => {
+        if (e.target.id === 'sheetBackdrop') closeSheet();
+      });
+      document.getElementById('periodSelect').addEventListener('change', e => {
+        state.period = e.target.value;
+        state.filterCategory = '';
+        state.filterMerchant = '';
+        state.filterDate = '';
+        renderActiveTab();
+      });
+      document.getElementById('viewModeSelect').addEventListener('change', e => {
+        state.viewMode = e.target.value;
+        renderActiveTab();
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+      });
+      window.addEventListener('resize', () => {
+        Object.keys(state.charts).forEach(k => {
+          if (state.charts[k]) state.charts[k].resize();
+        });
+      });
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === tab));
+      renderActiveTab();
+    }
+
+    function startAnimatedLoader() {
+      stopAnimatedLoader();
+      let idx = 0;
+      document.getElementById('mainView').innerHTML = `
+        <div class="loader-stage">
+          <div class="pfis-emblem">₹</div>
+          <div class="loader-title">PFIS Vault Intelligence</div>
+          <div class="shimmer-track"><div class="shimmer-bar"></div></div>
+          <div class="loader-status" id="loaderStatusMsg">${esc(LOADING_MESSAGES[0])}</div>
+        </div>
+      `;
+      state.loaderTimer = setInterval(() => {
+        idx = (idx + 1) % LOADING_MESSAGES.length;
+        const el = document.getElementById('loaderStatusMsg');
+        if (el) el.textContent = LOADING_MESSAGES[idx];
+      }, 1350);
+    }
+
+    function stopAnimatedLoader() {
+      if (state.loaderTimer) { clearInterval(state.loaderTimer); state.loaderTimer = null; }
+    }
+
+    function loadBootstrap(period, viewMode) {
+      startAnimatedLoader();
+      google.script.run
+        .withSuccessHandler(res => {
+          stopAnimatedLoader();
+          if (!res || !res.success) {
+            renderErrorBanner(res && res.error ? res.error : 'Failed to load PFIS data.');
+            return;
+          }
+          applyBootstrapData(res.data, res.meta);
+        })
+        .withFailureHandler(err => {
+          stopAnimatedLoader();
+          renderErrorBanner(err.message || 'Server error.');
+        })
+        .PFIS_MOBILE_GET_BOOTSTRAP({
+          sessionTicket: SESSION_TICKET,
+          period: period || state.period || '',
+          viewMode: viewMode || state.viewMode || 'budget_month'
+        });
+    }
+
+    function applyBootstrapData(data, meta) {
+      state.bootstrap = data;
+      state.period = data.period;
+      state.viewMode = data.viewMode || 'budget_month';
+      if (!state.maskInitialized && data.privacy) {
+        state.masked = Boolean(data.privacy.maskDefault);
+        state.maskInitialized = true;
+        document.getElementById('btnMask').classList.toggle('active', state.masked);
+      }
+      const pSel = document.getElementById('periodSelect');
+      pSel.innerHTML = (data.recentPeriods || data.availablePeriods || [data.period]).map(p =>
+        '<option value="' + esc(p) + '"' + (p === state.period ? ' selected' : '') + '>' + esc(p) + '</option>'
+      ).join('');
+      document.getElementById('viewModeSelect').value = state.viewMode;
+
+      const alertCount = (data.review && data.review.totalCount) || 0;
+      const pillBtn = document.getElementById('btnAlertsPill');
+      const badgeText = document.getElementById('reconBadgeText');
+      badgeText.textContent = alertCount > 0 ? ('Trust · ' + alertCount) : 'Trust · OK';
+      pillBtn.classList.toggle('clean', alertCount === 0);
+
+      const accSel = document.getElementById('accountFilterSelect');
+      if (accSel) {
+        const accOpts = (data.metadata && data.metadata.accounts) || [];
+        accSel.innerHTML = '<option value="">All Accounts</option>' + accOpts.map(a =>
+          '<option value="' + esc(a.code) + '"' + (a.code === state.filterAccount ? ' selected' : '') + '>' + esc(a.label) + '</option>'
+        ).join('');
+      }
+
+      if (meta && meta.generatedAt) {
+        document.getElementById('freshnessLabel').textContent =
+          'Synced ' + meta.generatedAt.slice(11, 16) + ' IST · ' + data.transactions.length + ' txns';
+      }
+      renderActiveTab();
+    }
+
+    function renderActiveTab() {
+      updateFilterChip();
+      if (!state.bootstrap) return;
+      if (state.tab === 'flow') renderFlowTab();
+      else if (state.tab === 'ledger') renderLedgerTab();
+      else if (state.tab === 'accounts') renderAccountsTab();
+      else if (state.tab === 'planning') renderPlanningTab();
+      else if (state.tab === 'integrity') renderIntegrityTab();
+    }
+
+    function updateFilterChip() {
+      const chip = document.getElementById('activeFilterChip');
+      const parts = [];
+      if (state.filterCategory) parts.push('<span class="badge warn">Cat: ' + esc(state.filterCategory) + '</span>');
+      if (state.filterMerchant) parts.push('<span class="badge sky">Merch: ' + esc(state.filterMerchant) + '</span>');
+      if (state.filterDate) parts.push('<span class="badge teal">Date: ' + esc(state.filterDate) + '</span>');
+      if (parts.length) {
+        chip.innerHTML = parts.join('') + '<button class="pill active" onclick="clearChartFilter()">Clear ×</button>';
+      } else {
+        chip.innerHTML = '';
+      }
+    }
+
+    function clearChartFilter() {
+      state.filterCategory = '';
+      state.filterMerchant = '';
+      state.filterDate = '';
+      renderActiveTab();
+    }
+
+    function isCardCollapsed(key, defaultCollapsed) {
+      if (state.collapsedCards && state.collapsedCards[key] !== undefined) {
+        return Boolean(state.collapsedCards[key]);
+      }
+      return Boolean(defaultCollapsed);
+    }
+
+    function toggleCardCollapse(key, defaultCollapsed) {
+      const next = !isCardCollapsed(key, defaultCollapsed);
+      state.collapsedCards[key] = next;
+      try { localStorage.setItem('pfis_collapsed_cards', JSON.stringify(state.collapsedCards)); } catch (e) {}
+
+      const cardEl = document.querySelector('[data-card-key="' + key + '"]');
+      if (cardEl) {
+        cardEl.classList.toggle('is-collapsed', next);
+        if (!next && state.tab === 'flow') {
+          setTimeout(() => initFlowChartsForKey(key), 25);
+        } else if (!next && state.tab === 'planning') {
+          setTimeout(() => {
+            if (key === 'plan_forecast' && state.bootstrap && state.bootstrap.forecast) initForecastChart(state.bootstrap.forecast);
+            if (key === 'plan_simulator') updateScenarioSimulation();
+          }, 25);
+        }
+      } else {
+        renderActiveTab();
+      }
+    }
+
+    function renderCollapsibleCard(key, title, badgeHtml, bodyHtml, extraClass, defaultCollapsed) {
+      const collapsed = isCardCollapsed(key, defaultCollapsed);
+      const defFlag = defaultCollapsed ? 'true' : 'false';
+      return `
+        <div class="card ${extraClass || ''} ${collapsed ? 'is-collapsed' : ''}" data-card-key="${escAttr(key)}">
+          <div class="card-head collapsible" onclick="toggleCardCollapse('${escAttr(key)}', ${defFlag})" role="button" tabindex="0">
+            <div class="card-head-left">
+              <svg class="collapse-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+              <span class="card-title">${esc(title)}</span>
+            </div>
+            <div class="card-head-right">${badgeHtml || ''}</div>
+          </div>
+          <div class="card-body">${bodyHtml}</div>
+        </div>
+      `;
+    }
+
+    function getActiveAnalytics() {
+      const b = state.bootstrap;
+      const modeMap = (b.periodAnalytics && b.periodAnalytics[state.viewMode]) || {};
+      return modeMap[state.period] || null;
+    }
+
+    function getActiveTrajectory() {
+      const b = state.bootstrap;
+      return (b.trajectoryByMode && b.trajectoryByMode[state.viewMode]) || { months: [], categoryComparison: [], itemComparison: [] };
+    }
+
+    // ========================================================================
+    // TAB 1: INTELLIGENCE (Long-Run Trajectory + Month Comparison + Analytics)
+    // ========================================================================
+
+    function setTrajectoryDrillCat(cat) {
+      state.trajectoryDrillCat = cat;
+      renderFlowTab();
+    }
+
+    function renderFlowTab() {
+      const a = getActiveAnalytics();
+      if (!a) {
+        document.getElementById('mainView').innerHTML = '<div class="card c-muted">No analytics available for ' + esc(state.period) + '.</div>';
+        return;
+      }
+      const k = a.kpis;
+      const pk = a.previousKpis || {};
+      const wf = a.waterfall || {};
+      const ins = a.insights || {};
+      const traj = getActiveTrajectory();
+      const hideInc = state.bootstrap.privacy && state.bootstrap.privacy.hideIncome;
+
+      let salaryAlertHtml = '';
+      if (!hideInc && ins.livingExceedsSalaryPct > 0) {
+        salaryAlertHtml = `
+          <div class="alert-banner-card err">
+            <div style="min-width:0;">
+              <strong class="c-expense">Spend Exceeds Base Salary by ${ins.livingExceedsSalaryPct}%</strong>
+              <div class="c-muted">Spend ${fmtAmt(k.netConsumption)} vs salary ${fmtAmt(k.eligibleIncome)}${k.reimbursements > 0 ? ' (+Reimb ' + fmtAmt(k.reimbursements) + ')' : ''}.</div>
+            </div>
+            <span class="badge err">Over Salary</span>
+          </div>
+        `;
+      }
+
+      // NEW: Long-Run Money Trajectory & Month-over-Month Comparison + Category & Item Drill-Down
+      const activeMonths = (traj.months || []).filter(m => (m.income || 0) > 0 || m.netSpend > 0 || m.investments > 0);
+      const latestM = activeMonths.length ? activeMonths[activeMonths.length - 1] : null;
+      const cumDelta = latestM && latestM.cumulativeSurplus !== null ? latestM.cumulativeSurplus : ins.cumulativeSurplus;
+      const trajBadge = hideInc
+        ? '<span class="badge">Multi-Month</span>'
+        : (cumDelta !== null && cumDelta !== undefined
+            ? '<span class="badge ' + (cumDelta >= 0 ? 'ok' : 'err') + '">Net ' + (cumDelta >= 0 ? '+' : '') + fmtAmt(cumDelta) + '</span>'
+            : '<span class="badge">Trajectory</span>');
+
+      const catComp = traj.categoryComparison || [];
+      const itemComp = traj.itemComparison || [];
+      const drillCat = state.trajectoryDrillCat;
+      const visibleItems = drillCat ? itemComp.filter(it => it.category === drillCat) : itemComp.slice(0, 12);
+
+      const momTableRows = activeMonths.map(m => {
+        const incDeltaStr = (!hideInc && m.incomeDeltaPct !== null)
+          ? ' <span class="badge ' + (m.incomeDeltaPct >= 0 ? 'ok' : 'err') + '">' + (m.incomeDeltaPct >= 0 ? '+' : '') + m.incomeDeltaPct + '%</span>'
+          : '';
+        const expDeltaStr = (m.spendDeltaPct !== null)
+          ? ' <span class="badge ' + (m.spendDeltaPct <= 0 ? 'ok' : 'err') + '">' + (m.spendDeltaPct >= 0 ? '+' : '') + m.spendDeltaPct + '%</span>'
+          : '';
+        return `
+          <tr>
+            <td>${esc(m.label)}</td>
+            <td class="num c-income">${hideInc ? 'Hidden' : fmtAmt(m.income)}${incDeltaStr}</td>
+            <td class="num c-expense">${fmtAmt(m.netSpend)}${expDeltaStr}</td>
+            <td class="num c-invest">${fmtAmt(m.investments)}</td>
+            <td class="num ${m.surplus >= 0 ? 'c-income' : 'c-expense'}">${hideInc ? 'Hidden' : fmtAmt(m.surplus)}</td>
+            <td class="num c-teal">${hideInc ? 'Hidden' : fmtAmt(m.cumulativeSurplus)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const catDrillRows = catComp.slice(0, 10).map(c => {
+        const monthCells = activeMonths.slice(-3).map(m => fmtAmt(c.byMonth[m.period] || 0)).join(' → ');
+        const isSelected = drillCat === c.category;
+        return `
+          <div class="row-item" onclick="setTrajectoryDrillCat('${escAttr(isSelected ? '' : c.category)}')">
+            <div class="row-main">
+              <div class="row-title">${esc(c.category)} ${isSelected ? '<span class="badge ok">Selected</span>' : ''}</div>
+              <div class="row-sub">${esc(monthCells)}</div>
+            </div>
+            <div class="row-amt num c-expense">${fmtAmt(c.total)}</div>
+          </div>
+        `;
+      }).join('');
+
+      const itemDrillRows = visibleItems.slice(0, 10).map(it => {
+        const monthCells = activeMonths.slice(-3).map(m => fmtAmt(it.byMonth[m.period] || 0)).join(' → ');
+        return `
+          <div class="row-item" onclick="filterLedgerByMerchant('${escAttr(it.merchant)}')">
+            <div class="row-main">
+              <div class="row-title">${esc(it.merchant)} <span class="badge">${esc(it.category)}</span></div>
+              <div class="row-sub">${esc(monthCells)} · ${it.count} txn${it.count > 1 ? 's' : ''}</div>
+            </div>
+            <div class="row-amt num c-expense">${fmtAmt(it.total)}</div>
+          </div>
+        `;
+      }).join('');
+
+      const trajectoryBody = `
+        <div id="chartTrajectory" class="echart-box"></div>
+        <div class="mom-table-wrap" style="margin-top:8px;">
+          <table class="mom-table">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th>Salary / Inc</th>
+                <th>Net Spend</th>
+                <th>Invest</th>
+                <th>Surplus</th>
+                <th>Cum. Net</th>
+              </tr>
+            </thead>
+            <tbody>${momTableRows || '<tr><td colspan="6" class="c-muted">No multi-month data yet.</td></tr>'}</tbody>
+          </table>
+        </div>
+        <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <strong style="font-size:11px;text-transform:uppercase;color:var(--muted);">Category & Item Multi-Month Drill-Down</strong>
+          ${drillCat ? '<button class="pill active" onclick="setTrajectoryDrillCat(\'\')">All Categories ×</button>' : '<span class="c-muted" style="font-size:10px;">Tap a category to filter items</span>'}
+        </div>
+        <div class="list" style="margin-top:4px;">${catDrillRows}</div>
+        <div style="margin-top:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);">
+          ${drillCat ? ('Items in ' + esc(drillCat)) : 'Top Items Across Months'}
+        </div>
+        <div class="list" style="margin-top:4px;">${itemDrillRows || '<div class="c-muted">No items found.</div>'}</div>
+      `;
+
+      // Efficiency Ratios
+      const benchmarks = ins.benchmarks || [];
+      const ratiosBody = `
+        <div class="ratio-grid">
+          ${benchmarks.map(b => {
+            const pctVal = b.valuePct !== null && b.valuePct !== undefined ? b.valuePct : 0;
+            const barWidth = Math.max(0, Math.min(100, Math.abs(pctVal)));
+            const fillColor = b.status === 'ok' ? 'var(--income)' : (b.status === 'warn' ? 'var(--amber)' : (b.status === 'err' ? 'var(--expense)' : 'var(--muted)'));
+            const badgeCls = b.status === 'neutral' ? '' : b.status;
+            return `
+              <div class="ratio-card">
+                <div class="ratio-top">
+                  <span class="ratio-name">${esc(b.label)}</span>
+                  <span class="badge ${badgeCls}">${esc(b.statusLabel)}</span>
+                </div>
+                <div class="ratio-num num">${b.valuePct !== null && b.valuePct !== undefined ? (state.masked ? '••%' : b.valuePct + '%') : 'Hidden'}</div>
+                <div class="prog-track"><div class="prog-fill" style="width:${barWidth}%;background:${fillColor};"></div></div>
+                <div class="ratio-sub"><span>${esc(b.targetText)}</span><span>${esc(state.period)}</span></div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      // Waterfall Reconciliation
+      const reconDiff = round2Val((wf.liveConfigBalance || 0) - (wf.expectedClosing || 0));
+      const reconMatched = Math.abs(reconDiff) < 1;
+      const reconStatusBadge = hideInc
+        ? '<span class="badge">Income Hidden</span>'
+        : (reconMatched
+            ? '<span class="badge ok">Reconciled</span>'
+            : '<span class="badge warn">Gap ' + fmtAmt(reconDiff) + '</span>');
+
+      const waterfallBody = `
+        <div class="recon-strip">
+          <div class="recon-cell">
+            <span class="recon-lbl">Opening</span>
+            <span class="recon-val num ${wf.openingBalance < 0 ? 'c-expense' : 'c-transfer'}">${fmtAmt(wf.openingBalance)}</span>
+          </div>
+          <div class="recon-cell">
+            <span class="recon-lbl">Closing</span>
+            <span class="recon-val num">${hideInc ? 'Hidden' : fmtAmt(wf.expectedClosing)}</span>
+          </div>
+          <div class="recon-cell">
+            <span class="recon-lbl">Live Balance</span>
+            <span class="recon-val num c-income">${fmtAmt(wf.liveConfigBalance)}</span>
+          </div>
+          <div class="recon-cell">
+            <span class="recon-lbl">Cum. Surplus</span>
+            <span class="recon-val num ${ins.cumulativeSurplus >= 0 ? 'c-teal' : 'c-expense'}">${hideInc ? 'Hidden' : fmtAmt(ins.cumulativeSurplus)}</span>
+          </div>
+        </div>
+        <div id="chartWaterfall" class="echart-box"></div>
+      `;
+
+      const superCats = a.superCategories || [];
+      const topMerchants = (a.topMerchants || []).slice(0, 7);
+      const superCatBody = `
+        <div class="list">
+          ${superCats.map(sc => `
+            <div class="row-item" onclick="${sc.categories && sc.categories[0] ? "filterLedgerByCat('" + escAttr(sc.categories[0].category) + "')" : ''}">
+              <div class="row-main">
+                <div class="row-title">${esc(sc.superCategory)} <span class="badge">${sc.sharePct}%</span></div>
+                <div class="row-sub">${sc.categories.map(c => c.category + ' (' + fmtAmt(c.amount) + ')').join(' · ')}</div>
+              </div>
+              <div class="row-amt num c-expense">${fmtAmt(sc.netConsumption)}</div>
+            </div>
+          `).join('') || '<div class="c-muted">No super-category spend recorded.</div>'}
+        </div>
+      `;
+
+      const topVendorsBody = `
+        <div class="list">
+          ${topMerchants.map((m, i) => `
+            <div class="row-item" onclick="filterLedgerByMerchant('${escAttr(m.merchant)}')">
+              <div class="row-main">
+                <div class="row-title"><span class="badge">${i + 1}</span> ${esc(m.merchant)}</div>
+                <div class="row-sub">${esc(m.category)} · ${m.count} txn${m.count > 1 ? 's' : ''}</div>
+              </div>
+              <div class="row-amt num c-expense">${fmtAmt(m.totalSpend)}</div>
+            </div>
+          `).join('') || '<div class="c-muted">No vendor spend recorded.</div>'}
+        </div>
+      `;
+
+      const dowMatrix = a.dowCategoryMatrix || { categories: [] };
+      const dowBody = `
+        ${dowMatrix.categories.length ? '<div id="chartDowMatrix" class="echart-box short"></div>' : ''}
+        <div id="chartHeatmap" class="echart-box short" style="margin-top:8px;"></div>
+        <div class="heatmap-legend">
+          <span>Tap any day cell to filter Ledger</span>
+          <div class="legend-scale">
+            <span>Low</span>
+            <span class="legend-swatch" style="background:${chartHeatmapBase()};"></span>
+            <span class="legend-swatch" style="background:#F59E0B;"></span>
+            <span class="legend-swatch" style="background:#F43F5E;"></span>
+            <span>High (${fmtAxis(a.heatmap.maxDaily)})</span>
+          </div>
+        </div>
+      `;
+
+      const topCat = (a.categories && a.categories.length) ? a.categories[0] : null;
+      const treemapBadge = topCat
+        ? '<span class="badge">' + (a.categories || []).length + ' cats · Top: ' + esc(truncateSankeyLabel(topCat.category, 14)) + '</span>'
+        : '<span class="badge">' + (a.categories || []).length + ' cats</span>';
+      const heatmapBadge = '<span class="badge">' + (a.heatmap.recurringTxns || []).length + ' recurring · Max ' + fmtAxis(a.heatmap.maxDaily) + '</span>';
+
+      const html = `
+        <div class="view-animate" style="display:flex;flex-direction:column;gap:10px;">
+          ${salaryAlertHtml}
+          <div class="kpi-grid">
+            <div class="card kpi-surplus">
+              <div class="mini-label"><span>Operating Surplus</span>${hideInc ? '' : fmtDelta(k.operatingSurplus, pk.operatingSurplus, true)}</div>
+              <div class="mini-val num ${hideInc ? 'c-muted' : (k.operatingSurplus >= 0 ? 'c-income' : 'c-expense')}">${hideInc ? 'Hidden' : fmtAmt(k.operatingSurplus)}</div>
+            </div>
+            <div class="card kpi-income">
+              <div class="mini-label"><span>Eligible Income</span>${hideInc ? '' : fmtDelta(k.eligibleIncome, pk.eligibleIncome, true)}</div>
+              <div class="mini-val num c-income">${hideInc ? 'Hidden' : fmtAmt(k.eligibleIncome)}${!hideInc && k.reimbursements > 0 ? ' <span class="badge teal">+Reimb ' + fmtAmt(k.reimbursements) + '</span>' : ''}</div>
+            </div>
+            <div class="card kpi-expense">
+              <div class="mini-label"><span>Net Consumption</span>${fmtDelta(k.netConsumption, pk.netConsumption, false)}</div>
+              <div class="mini-val num c-expense">${fmtAmt(k.netConsumption)}</div>
+            </div>
+            <div class="card kpi-invest">
+              <div class="mini-label"><span>Invest / Sweeps</span>${fmtDelta(k.eligibleInvestments, pk.eligibleInvestments, true)}</div>
+              <div class="mini-val num c-invest">${fmtAmt(k.eligibleInvestments)}</div>
+            </div>
+          </div>
+
+          ${renderFinancialStoryCard(a.story)}
+
+          <div class="grid-cards">
+            ${renderCollapsibleCard('flow_sankey', 'Interactive Cash Flow Sankey', '<span class="badge">' + esc(state.period) + '</span><button class="expand-btn" onclick="event.stopPropagation(); openFullScreenChart(\'sankey\', \'Cash Flow Sankey — \' + state.period)">⤢</button>', '<div id="chartSankey" class="echart-box tall"></div>', 'span-2', true)}
+            ${renderCollapsibleCard('flow_ratios', 'Financial Efficiency & Benchmark Ratios', '<span class="badge sky">Config-Driven</span>', ratiosBody, 'span-2', true)}
+            ${renderCollapsibleCard('flow_spend_budget', 'Spending & Budget Pace Intelligence', '<span class="badge warn">' + ((a.spendIntel && a.spendIntel.categoriesAtRisk) ? a.spendIntel.categoriesAtRisk.length : 0) + ' at risk</span>', renderSpendingBudgetBody(a.spendIntel, a.natureSplit, a.essentialitySplit), 'span-2', true)}
+            ${renderCollapsibleCard('flow_wealth', 'Wealth & Reserve Intelligence', '<span class="badge inv">' + fmtAmt(a.wealth ? a.wealth.trackedNetWorth : 0) + '</span>', renderWealthBody(a.wealth), 'span-2', true)}
+            ${renderCollapsibleCard('flow_waterfall', 'Cash Flow Waterfall & Reconciliation', reconStatusBadge + `<button class="expand-btn" onclick="event.stopPropagation(); openFullScreenChart('waterfall', 'Cash Flow Waterfall')">⤢</button>`, waterfallBody, '', true)}
+            ${renderCollapsibleCard('flow_supercats', 'Super Category Budget Share', '<span class="badge">' + superCats.length + ' groups</span>', superCatBody, '', true)}
+            ${renderCollapsibleCard('flow_vendors', 'Merchant Concentration Analysis', '<span class="badge">' + (a.story ? a.story.top3ConcentrationPct : 0) + '% top-3</span>', topVendorsBody, '', true)}
+            ${renderCollapsibleCard('flow_heatmap', 'Daily & Weekly Spending Heatmap', heatmapBadge + `<button class="expand-btn" onclick="event.stopPropagation(); openFullScreenChart('heatmap', 'Daily Spending Heatmap')">⤢</button>`, dowBody, '', true)}
+            ${renderCollapsibleCard('flow_treemap', 'Category & Merchant Treemap', treemapBadge + `<button class="expand-btn" onclick="event.stopPropagation(); openFullScreenChart('treemap', 'Category & Merchant Treemap')">⤢</button>`, '<div id="chartTreemap" class="echart-box"></div>', '', true)}
+            ${renderCollapsibleCard('flow_trends', '6-Month Income, Spend & Savings % (History)', `<span class="badge teal">6M Trend</span><button class="expand-btn" onclick="event.stopPropagation(); openFullScreenChart('trends', '6-Month Cash Flow & Savings %')">⤢</button>`, '<div id="chartTrends" class="echart-box"></div>', 'span-2', true)}
+            ${renderCollapsibleCard('flow_trajectory', 'Long-Run Trajectory & MoM History', trajBadge + `<button class="expand-btn" onclick="event.stopPropagation(); openFullScreenChart('trajectory', 'Long-Run Trajectory')">⤢</button>`, trajectoryBody, 'span-2', true)}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('mainView').innerHTML = html;
+
+      if (state.echartsReady && window.echarts) {
+        initFlowChartsForKey('all');
+      }
+    }
+
+    function filterLedgerByCat(cat) {
+      state.filterCategory = cat;
+      state.filterMerchant = '';
+      state.ledgerScope = 'month';
+      state.ledgerSubView = 'transactions';
+      switchTab('ledger');
+    }
+
+    function filterLedgerByMerchant(merch) {
+      state.filterMerchant = merch;
+      state.filterCategory = '';
+      state.ledgerScope = 'month';
+      state.ledgerSubView = 'transactions';
+      switchTab('ledger');
+    }
+
+    function initFlowChartsForKey(targetKey) {
+      const a = getActiveAnalytics();
+      if (!a || !state.echartsReady || !window.echarts) return;
+      const hideInc = state.bootstrap.privacy && state.bootstrap.privacy.hideIncome;
+
+      if ((targetKey === 'all' || targetKey === 'flow_sankey') && !isCardCollapsed('flow_sankey', true)) {
+        initSankeyChart(a.sankey);
+      }
+      if ((targetKey === 'all' || targetKey === 'flow_trajectory') && !isCardCollapsed('flow_trajectory', true)) {
+        initTrajectoryChart(getActiveTrajectory(), hideInc);
+      }
+      if ((targetKey === 'all' || targetKey === 'flow_trends') && !isCardCollapsed('flow_trends', true)) {
+        initTrendsChart(a.trends, hideInc);
+      }
+      if ((targetKey === 'all' || targetKey === 'flow_waterfall') && !isCardCollapsed('flow_waterfall', true)) {
+        initWaterfallChart(a.waterfall, hideInc);
+      }
+      if ((targetKey === 'all' || targetKey === 'flow_heatmap') && !isCardCollapsed('flow_heatmap', true)) {
+        initDowMatrixChart(a.dowCategoryMatrix);
+        initHeatmapChart(a.heatmap);
+      }
+      if ((targetKey === 'all' || targetKey === 'flow_treemap') && !isCardCollapsed('flow_treemap', true)) {
+        initTreemapChart(a.treemap);
+      }
+    }
+
+    function disposeChart(id) {
+      if (state.charts[id]) {
+        state.charts[id].dispose();
+        delete state.charts[id];
+      }
+    }
+
+    function chartTextColor() { return state.theme === 'dark' ? '#CBD5E1' : '#334155'; }
+    function chartSplitColor() { return state.theme === 'dark' ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)'; }
+    function chartTooltipBg() { return state.theme === 'dark' ? '#0B1120' : '#FFFFFF'; }
+    function chartTooltipBorder() { return state.theme === 'dark' ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.14)'; }
+    function chartTooltipText() { return state.theme === 'dark' ? '#F8FAFC' : '#0F172A'; }
+    function chartHeatmapBase() { return state.theme === 'dark' ? '#1E293B' : '#E2E8F0'; }
+    function chartHeatmapCellBg() { return state.theme === 'dark' ? '#0F172A' : '#F8FAFC'; }
+    function chartTreemapBorder() { return state.theme === 'dark' ? '#070B14' : '#FFFFFF'; }
+
+    function truncateSankeyLabel(name, maxLen) {
+      const s = String(name || '');
+      return s.length > maxLen ? s.slice(0, maxLen - 1) + '…' : s;
+    }
+
+    function initTrajectoryChart(traj, hideInc) {
+      disposeChart('trajectory');
+      const el = document.getElementById('chartTrajectory');
+      if (!el || !traj || !traj.months || !traj.months.length) return;
+      const months = traj.months.filter(m => (m.income || 0) > 0 || m.netSpend > 0 || m.investments > 0);
+      if (!months.length) return;
+      const chart = echarts.init(el);
+      state.charts.trajectory = chart;
+
+      const series = [
+        { name: 'Net Spend', type: 'bar', itemStyle: { color: '#F43F5E', borderRadius: [4, 4, 0, 0] }, data: months.map(m => m.netSpend) },
+        { name: 'Invest', type: 'bar', itemStyle: { color: '#8B5CF6', borderRadius: [4, 4, 0, 0] }, data: months.map(m => m.investments) }
+      ];
+      if (!hideInc) {
+        series.unshift({ name: 'Income', type: 'bar', itemStyle: { color: '#10B981', borderRadius: [4, 4, 0, 0] }, data: months.map(m => m.income) });
+        series.push({ name: 'Cum. Surplus', type: 'line', smooth: true, symbolSize: 7, itemStyle: { color: '#14B8A6' }, lineStyle: { width: 2.5 }, data: months.map(m => m.cumulativeSurplus) });
+      }
+
+      chart.setOption({
+        animationDuration: 450,
+        animationEasing: 'cubicOut',
+        grid: { left: 46, right: 12, top: 28, bottom: 24 },
+        legend: { top: 0, textStyle: { color: chartTextColor(), fontSize: 10 } },
+        tooltip: {
+          trigger: 'axis',
+          confine: true,
+          backgroundColor: chartTooltipBg(),
+          borderColor: chartTooltipBorder(),
+          textStyle: { color: chartTooltipText(), fontSize: 12 }
+        },
+        xAxis: { type: 'category', data: months.map(m => m.label), axisLabel: { color: chartTextColor(), fontSize: 10 } },
+        yAxis: { type: 'value', axisLabel: { color: chartTextColor(), fontSize: 10, formatter: v => fmtAxis(v) }, splitLine: { lineStyle: { color: chartSplitColor() } } },
+        series: series
+      });
+    }
+
+    function initSankeyChart(sankey) {
+      disposeChart('sankey');
+      const el = document.getElementById('chartSankey');
+      if (!el || !sankey || !sankey.links.length) {
+        if (el) el.innerHTML = '<div class="c-muted" style="padding:24px;text-align:center;">No flow links for this period.</div>';
+        return;
+      }
+      const chart = echarts.init(el);
+      state.charts.sankey = chart;
+      const isNarrow = window.innerWidth < 520;
+      const isMobile = window.innerWidth < 768;
+
+      const colorByGroup = {
+        income: '#10B981',
+        pool: '#38BDF8',
+        expense: '#F43F5E',
+        category: '#F59E0B',
+        merchant: '#FB7185',
+        investment: '#8B5CF6',
+        settlement: '#38BDF8',
+        surplus: '#14B8A6'
+      };
+
+      const nodes = sankey.nodes.map(n => ({
+        name: n.name,
+        itemStyle: { color: colorByGroup[n.group] || '#64748B', borderWidth: 0 }
+      }));
+
+      chart.setOption({
+        animationDuration: 450,
+        animationEasing: 'cubicOut',
+        tooltip: {
+          trigger: 'item',
+          confine: true,
+          backgroundColor: chartTooltipBg(),
+          borderColor: chartTooltipBorder(),
+          textStyle: { color: chartTooltipText(), fontSize: 12 },
+          formatter: p => {
+            if (p.dataType === 'edge') {
+              return esc(p.data.source) + ' → ' + esc(p.data.target) + '<br/><strong>' + fmtAmt(p.data.value) + '</strong>';
+            }
+            return '<strong>' + esc(p.name) + '</strong><br/>' + fmtAmt(p.value);
+          }
+        },
+        series: [{
+          type: 'sankey',
+          layout: 'none',
+          left: isNarrow ? 58 : 94, right: isNarrow ? 74 : (isMobile ? 102 : 126), top: 10, bottom: 10,
+          nodeWidth: 9,
+          nodeGap: isNarrow ? 8 : 11,
+          emphasis: { focus: 'adjacency' },
+          lineStyle: { color: 'gradient', curveness: 0.5, opacity: 0.35 },
+          label: {
+            color: chartTextColor(),
+            fontSize: isNarrow ? 9 : 10,
+            formatter: p => truncateSankeyLabel(p.name, isNarrow ? 11 : (isMobile ? 16 : 22))
+          },
+          data: nodes,
+          links: sankey.links
+        }]
+      });
+
+      chart.on('click', params => {
+        state.ledgerSubView = 'transactions';
+        state.ledgerScope = 'month';
+        if (params.dataType === 'edge' && params.data) {
+          if (params.data.filterMerchant) {
+            state.filterMerchant = params.data.filterMerchant;
+            state.filterCategory = params.data.filterCategory || '';
+            switchTab('ledger');
+          } else if (params.data.filterCategory) {
+            state.filterCategory = params.data.filterCategory;
+            state.filterMerchant = '';
+            switchTab('ledger');
+          }
+        } else if (params.dataType === 'node' && params.name) {
+          const summaryNodes = {
+            'Allocation Pool': true,
+            'Operating Consumption': true,
+            'Net Retained Cash': true,
+            'Unallocated Surplus': true,
+            'Other Categories': true,
+            'Card Settlements': true
+          };
+          if (params.name.indexOf('M: ') === 0) {
+            state.filterMerchant = params.name.slice(3);
+            state.filterCategory = '';
+            state.ledgerType = '';
+            switchTab('ledger');
+          } else if (params.name === 'Investments & Sweeps') {
+            state.filterCategory = '';
+            state.filterMerchant = '';
+            state.ledgerType = 'investment';
+            switchTab('ledger');
+          } else if (params.name.indexOf('In: ') === 0) {
+            state.filterCategory = '';
+            state.filterMerchant = '';
+            state.ledgerType = 'income';
+            switchTab('ledger');
+          } else if (!summaryNodes[params.name]) {
+            state.filterCategory = params.name;
+            state.filterMerchant = '';
+            state.ledgerType = '';
+            switchTab('ledger');
+          }
+        }
+      });
+    }
+
+    function initWaterfallChart(wf, hideInc) {
+      disposeChart('waterfall');
+      const el = document.getElementById('chartWaterfall');
+      if (!el || !wf || !wf.steps) return;
+      const chart = echarts.init(el);
+      state.charts.waterfall = chart;
+
+      const labels = wf.steps.map(s => s.label);
+      const colors = { total: '#38BDF8', positive: '#10B981', negative: '#F43F5E', investment: '#8B5CF6' };
+      let running = 0;
+      const items = [];
+      const reconDiff = round2Val((wf.liveConfigBalance || 0) - (wf.expectedClosing || 0));
+
+      wf.steps.forEach((s, idx) => {
+        if (s.kind === 'total') {
+          const yStart = 0;
+          const yEnd = Number(s.value) || 0;
+          const barColor = yEnd < 0 ? '#F43F5E' : colors.total;
+          items.push({
+            name: s.label,
+            value: [idx, Math.min(yStart, yEnd), Math.max(yStart, yEnd), yEnd, yEnd],
+            kind: s.kind,
+            barColor: barColor
+          });
+          running = yEnd;
+        } else {
+          const prev = running;
+          const delta = Number(s.value) || 0;
+          const next = round2Val(prev + delta);
+          items.push({
+            name: s.label,
+            value: [idx, Math.min(prev, next), Math.max(prev, next), delta, next],
+            kind: s.kind,
+            barColor: colors[s.kind] || '#F43F5E'
+          });
+          running = next;
+        }
+      });
+
+      chart.setOption({
+        animationDuration: 450,
+        animationEasing: 'cubicOut',
+        grid: { left: 46, right: 10, top: 18, bottom: 28 },
+        tooltip: {
+          trigger: 'axis',
+          confine: true,
+          axisPointer: { type: 'shadow' },
+          backgroundColor: chartTooltipBg(),
+          borderColor: chartTooltipBorder(),
+          textStyle: { color: chartTooltipText(), fontSize: 12 },
+          formatter: params => {
+            const p = params && params[0];
+            if (!p || !p.data || !Array.isArray(p.data.value)) return '';
+            const rawVal = p.data.value[3];
+            const runningAfter = p.data.value[4];
+            let out = '<strong>' + esc(p.name) + '</strong>: <span class="num">' + fmtAmt(rawVal) + '</span>';
+            if (p.data.kind !== 'total') {
+              out += '<br/><span style="color:#94A3B8">Balance after: ' + fmtAmt(runningAfter) + '</span>';
+            }
+            if (p.name === 'Closing' && !hideInc) {
+              out += '<br/><span style="color:#10B981">Live Balance: ' + fmtAmt(wf.liveConfigBalance) + '</span>';
+              out += '<br/><span style="color:#F59E0B">Gap: ' + fmtAmt(reconDiff) + '</span>';
+            }
+            return out;
+          }
+        },
+        xAxis: { type: 'category', data: labels, axisLabel: { color: chartTextColor(), fontSize: 9 }, axisLine: { lineStyle: { color: chartSplitColor() } } },
+        yAxis: { type: 'value', axisLabel: { color: chartTextColor(), fontSize: 9, formatter: v => fmtAxis(v) }, splitLine: { lineStyle: { color: chartSplitColor() } } },
+        series: [{
+          type: 'custom',
+          renderItem: function (params, api) {
+            const xIdx = api.value(0);
+            const lowVal = api.value(1);
+            const highVal = api.value(2);
+            const topPt = api.coord([xIdx, highVal]);
+            const botPt = api.coord([xIdx, lowVal]);
+            const barW = Math.max(10, Math.min(40, api.size([1, 0])[0] * 0.56));
+            const rectH = Math.max(2, Math.abs(botPt[1] - topPt[1]));
+            const rectY = Math.min(topPt[1], botPt[1]);
+            const itemData = items[params.dataIndex] || {};
+            return {
+              type: 'rect',
+              shape: {
+                x: topPt[0] - barW / 2,
+                y: rectY,
+                width: barW,
+                height: rectH,
+                r: [4, 4, 4, 4]
+              },
+              style: { fill: itemData.barColor || '#38BDF8' }
+            };
+          },
+          encode: { x: 0, y: [1, 2] },
+          data: items
+        }]
+      });
+    }
+
+    function initDowMatrixChart(matrix) {
+      disposeChart('dowMatrix');
+      const el = document.getElementById('chartDowMatrix');
+      if (!el || !matrix || !matrix.categories || !matrix.categories.length) return;
+      const chart = echarts.init(el);
+      state.charts.dowMatrix = chart;
+
+      const shortCats = matrix.categories.map(c => truncateSankeyLabel(c, 12));
+      chart.setOption({
+        animationDuration: 400,
+        tooltip: {
+          position: 'top',
+          confine: true,
+          backgroundColor: chartTooltipBg(),
+          borderColor: chartTooltipBorder(),
+          textStyle: { color: chartTooltipText(), fontSize: 12 },
+          formatter: p => {
+            const day = matrix.days[p.value[0]] || '';
+            const cat = matrix.categories[p.value[1]] || '';
+            return '<strong>' + esc(cat) + '</strong> (' + esc(day) + ')<br/>' + fmtAmt(p.value[2]);
+          }
+        },
+        grid: { top: 8, bottom: 22, left: 78, right: 8 },
+        xAxis: { type: 'category', data: matrix.days, axisLabel: { color: chartTextColor(), fontSize: 10 }, splitArea: { show: true } },
+        yAxis: { type: 'category', data: shortCats, axisLabel: { color: chartTextColor(), fontSize: 9.5 } },
+        visualMap: {
+          min: 0,
+          max: Math.max(100, matrix.maxCell || 100),
+          show: false,
+          inRange: { color: [chartHeatmapBase(), '#F59E0B', '#F43F5E'] }
+        },
+        series: [{
+          type: 'heatmap',
+          data: matrix.cells,
+          itemStyle: { borderRadius: 4, borderColor: chartTreemapBorder(), borderWidth: 2 }
+        }]
+      });
+    }
+
+    function initHeatmapChart(heatmap) {
+      disposeChart('heatmap');
+      const el = document.getElementById('chartHeatmap');
+      if (!el || !heatmap || !heatmap.points.length) {
+        if (el) el.innerHTML = '<div class="c-muted" style="padding:24px;text-align:center;">No daily spend data for this month.</div>';
+        return;
+      }
+      const chart = echarts.init(el);
+      state.charts.heatmap = chart;
+
+      chart.setOption({
+        animationDuration: 400,
+        tooltip: {
+          confine: true,
+          backgroundColor: chartTooltipBg(),
+          borderColor: chartTooltipBorder(),
+          textStyle: { color: chartTooltipText(), fontSize: 12 },
+          formatter: p => p.value[0] + '<br/><strong>' + fmtAmt(p.value[1]) + '</strong><br/><span style="color:#94A3B8">Tap to filter Ledger</span>'
+        },
+        visualMap: {
+          min: 0,
+          max: Math.max(100, heatmap.maxDaily),
+          show: false,
+          inRange: { color: [chartHeatmapBase(), '#F59E0B', '#F43F5E'] }
+        },
+        calendar: {
+          top: 24, left: 22, right: 8, bottom: 8,
+          range: heatmap.period,
+          cellSize: ['auto', 21],
+          splitLine: { lineStyle: { color: chartSplitColor() } },
+          itemStyle: { color: chartHeatmapCellBg(), borderColor: chartSplitColor() },
+          dayLabel: { color: chartTextColor(), fontSize: 9 },
+          monthLabel: { color: chartTextColor(), fontSize: 10 },
+          yearLabel: { show: false }
+        },
+        series: [{ type: 'heatmap', coordinateSystem: 'calendar', data: heatmap.points }]
+      });
+
+      chart.on('click', params => {
+        if (params.value && params.value[0]) {
+          state.filterDate = params.value[0];
+          state.ledgerScope = 'month';
+          state.ledgerSubView = 'transactions';
+          switchTab('ledger');
+        }
+      });
+    }
+
+    function initTreemapChart(treemap) {
+      disposeChart('treemap');
+      const el = document.getElementById('chartTreemap');
+      if (!el || !treemap || !treemap.children.length) {
+        if (el) el.innerHTML = '<div class="c-muted" style="padding:24px;text-align:center;">No category concentration data.</div>';
+        return;
+      }
+      const chart = echarts.init(el);
+      state.charts.treemap = chart;
+
+      const palette = ['#F43F5E', '#F59E0B', '#8B5CF6', '#14B8A6', '#38BDF8', '#10B981', '#EC4899', '#6366F1'];
+      chart.setOption({
+        animationDuration: 450,
+        tooltip: {
+          confine: true,
+          backgroundColor: chartTooltipBg(),
+          borderColor: chartTooltipBorder(),
+          textStyle: { color: chartTooltipText(), fontSize: 12 },
+          formatter: p => {
+            const budget = p.data && p.data.budget ? ('<br/>Budget: ' + fmtAmt(p.data.budget)) : '';
+            return '<strong>' + esc(p.name) + '</strong><br/>' + fmtAmt(p.value) + budget;
+          }
+        },
+        series: [{
+          type: 'treemap',
+          roam: false,
+          nodeClick: false,
+          breadcrumb: { show: false },
+          color: palette,
+          label: { show: true, formatter: '{b}', fontSize: 11 },
+          itemStyle: { borderColor: chartTreemapBorder(), borderWidth: 2, gapWidth: 2 },
+          data: treemap.children
+        }]
+      });
+
+      chart.on('click', params => {
+        state.ledgerSubView = 'transactions';
+        state.ledgerScope = 'month';
+        if (params.data && params.data.category) {
+          state.filterCategory = params.data.category;
+          state.filterMerchant = params.data.name !== params.data.category ? params.data.name : '';
+          switchTab('ledger');
+        } else if (params.name) {
+          state.filterCategory = params.name;
+          switchTab('ledger');
+        }
+      });
+    }
+
+    // ========================================================================
+    // TAB 2: LEDGER (Compact Portrait-Friendly Scope Dropdown + Queue/Archive)
+    // ========================================================================
+
+    function getTxnPeriodForView(t) {
+      if (state.viewMode === 'budget_month') return t.budgetMonth || t.period;
+      if (state.viewMode === 'income_month') return t.incomeMonth || t.period;
+      return t.period;
+    }
+
+    function getFilteredLedgerTxns() {
+      const txns = (state.bootstrap && state.bootstrap.transactions) || [];
+      const q = state.ledgerQuery.toLowerCase();
+      const hasExplicitDrill = Boolean(state.filterCategory || state.filterMerchant || state.filterDate || q);
+
+      let list = txns.filter(t => {
+        if (!hasExplicitDrill && state.ledgerScope === 'month') {
+          if (getTxnPeriodForView(t) !== state.period) return false;
+        }
+        if (state.ledgerType && t.txnType !== state.ledgerType) return false;
+        if (state.filterCategory && t.category.toLowerCase() !== state.filterCategory.toLowerCase()) return false;
+        if (state.filterMerchant && t.merchant.toLowerCase() !== state.filterMerchant.toLowerCase()) return false;
+        if (state.filterDate && t.date !== state.filterDate) return false;
+        if (state.filterAccount && String(t.accountCode || '').toLowerCase() !== state.filterAccount.toLowerCase()) return false;
+        if (q) {
+          const hay = [t.merchant, t.category, t.transactionId, t.accountLabel, t.userNotes, t.referenceNo, t.ruleApplied, t.ruleType].join(' ').toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+
+      if (!hasExplicitDrill && state.ledgerScope === 'latest15') {
+        list = list.slice(0, 15);
+      }
+      return list;
+    }
+
+    function setLedgerPage(p) {
+      state.ledgerPage = Math.max(1, Number(p) || 1);
+      updateLedgerListDom();
+    }
+
+    function updateLedgerListDom() {
+      const filtered = getFilteredLedgerTxns();
+      const countEl = document.getElementById('ledgerCountInfo');
+      const listEl = document.getElementById('ledgerListContainer');
+      const pagerEl = document.getElementById('ledgerPager');
+      const pageSize = state.ledgerPageSize === 'all' ? Math.max(1, filtered.length) : (Number(state.ledgerPageSize) || 10);
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (state.ledgerPage > totalPages) state.ledgerPage = totalPages;
+      const startIdx = (state.ledgerPage - 1) * pageSize;
+      const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
+      if (countEl) {
+        countEl.textContent = filtered.length
+          ? ('Showing ' + (startIdx + 1) + '–' + (startIdx + pageItems.length) + ' of ' + filtered.length + ' transactions')
+          : '0 matching transactions';
+      }
+      if (listEl) {
+        listEl.innerHTML = pageItems.map(t => renderTxnRow(t)).join('') || '<div class="c-muted">No matching transactions for this scope.</div>';
+      }
+      if (pagerEl) {
+        if (filtered.length > pageSize) {
+          pagerEl.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--border);margin-top:8px;">
+              <button class="pill" ${state.ledgerPage <= 1 ? 'disabled style="opacity:0.45;"' : 'onclick="setLedgerPage(' + (state.ledgerPage - 1) + ')"'}>← Prev</button>
+              <span class="c-muted" style="font-size:11px;font-weight:600;">Page ${state.ledgerPage} of ${totalPages}</span>
+              <button class="pill" ${state.ledgerPage >= totalPages ? 'disabled style="opacity:0.45;"' : 'onclick="setLedgerPage(' + (state.ledgerPage + 1) + ')"'}>Next →</button>
+            </div>
+          `;
+        } else {
+          pagerEl.innerHTML = '';
+        }
+      }
+    }
+
+    function setLedgerSubView(view) {
+      state.ledgerSubView = view;
+      renderLedgerTab();
+    }
+
+    function renderLedgerTab() {
+      const rev = (state.bootstrap && state.bootstrap.review) || { totalCount: 0, groups: {}, suppressedCount: 0, ignoredCount: 0 };
+      const archived = (state.bootstrap && state.bootstrap.archivedItems) || [];
+      const a = getActiveAnalytics();
+      const ing = (a && a.insights && a.insights.ingestionHealth) || {};
+
+      const subStrip = `
+        <div class="filter-strip" style="margin-top:0;">
+          <button class="pill ${state.ledgerSubView === 'transactions' ? 'active' : ''}" onclick="setLedgerSubView('transactions')">Ledger</button>
+          <button class="pill ${state.ledgerSubView === 'queue' ? 'active' : ''}" onclick="setLedgerSubView('queue')">Review Queue (${rev.totalCount})</button>
+          <button class="pill ${state.ledgerSubView === 'archived' ? 'active' : ''}" onclick="setLedgerSubView('archived')">Archived (${archived.length})</button>
+        </div>
+      `;
+
+      const ruleEntries = Object.keys(ing.ruleMix || {}).map(k => k + ': ' + ing.ruleMix[k]).join(' · ');
+      const integrityBody = `
+        <div class="recon-strip" style="margin-bottom:0;">
+          <div class="recon-cell">
+            <span class="recon-lbl">Avg Confidence</span>
+            <span class="recon-val num c-income">${ing.avgConfidencePct !== null && ing.avgConfidencePct !== undefined ? ing.avgConfidencePct + '%' : '—'}</span>
+          </div>
+          <div class="recon-cell">
+            <span class="recon-lbl">Rule Engine</span>
+            <span class="recon-val">${esc(ruleEntries || 'Active')}</span>
+          </div>
+          <div class="recon-cell">
+            <span class="recon-lbl">Auto-Suppressed</span>
+            <span class="recon-val num c-sky">${(rev.suppressedCount || 0)} dupes · ${(rev.ignoredCount || 0)} OTPs</span>
+          </div>
+          <div class="recon-cell">
+            <span class="recon-lbl">Needs Review</span>
+            <span class="recon-val num ${rev.totalCount > 0 ? 'c-amber' : 'c-income'}">${rev.totalCount} open</span>
+          </div>
+        </div>
+      `;
+
+      if (state.ledgerSubView === 'transactions') {
+        const html = `
+          <div class="view-animate" style="display:flex;flex-direction:column;gap:10px;">
+            ${subStrip}
+            ${renderCollapsibleCard('ledger_integrity', 'Ingestion Audit & Rule Health', '<span class="badge ok">' + (ing.avgConfidencePct || 0) + '% conf</span>', integrityBody, '', true)}
+            <div class="card">
+              <div class="form-grid">
+                <input type="text" id="ledgerSearchInput" placeholder="Search merchant, category, rule, notes..." value="${esc(state.ledgerQuery)}">
+                <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;">
+                  <select id="ledgerScopeSelect" aria-label="Transaction display scope">
+                    <option value="month"${state.ledgerScope === 'month' ? ' selected' : ''}>Month (${esc(state.period)})</option>
+                    <option value="all"${state.ledgerScope === 'all' ? ' selected' : ''}>All (${(state.bootstrap.transactions || []).length})</option>
+                  </select>
+                  <select id="ledgerTypeSelect" aria-label="Transaction type filter">
+                    <option value="">All Types</option>
+                    <option value="expense"${state.ledgerType === 'expense' ? ' selected' : ''}>Expense</option>
+                    <option value="income"${state.ledgerType === 'income' ? ' selected' : ''}>Income</option>
+                    <option value="refund"${state.ledgerType === 'refund' ? ' selected' : ''}>Refund</option>
+                    <option value="investment"${state.ledgerType === 'investment' ? ' selected' : ''}>Investment</option>
+                    <option value="card_payment"${state.ledgerType === 'card_payment' ? ' selected' : ''}>Card Payment</option>
+                    <option value="transfer"${state.ledgerType === 'transfer' ? ' selected' : ''}>Transfer</option>
+                  </select>
+                  <select id="ledgerPageSizeSelect" aria-label="Rows per page">
+                    <option value="5"${String(state.ledgerPageSize) === '5' ? ' selected' : ''}>5 / pg</option>
+                    <option value="10"${String(state.ledgerPageSize) === '10' ? ' selected' : ''}>10 / pg</option>
+                    <option value="25"${String(state.ledgerPageSize) === '25' ? ' selected' : ''}>25 / pg</option>
+                    <option value="50"${String(state.ledgerPageSize) === '50' ? ' selected' : ''}>50 / pg</option>
+                    <option value="all"${String(state.ledgerPageSize) === 'all' ? ' selected' : ''}>All</option>
+                  </select>
+                </div>
+              </div>
+              <div class="c-muted" id="ledgerCountInfo" style="margin-top:8px;"></div>
+            </div>
+            <div class="card">
+              <div class="list" id="ledgerListContainer"></div>
+              <div id="ledgerPager"></div>
+            </div>
+          </div>
+        `;
+        document.getElementById('mainView').innerHTML = html;
+        updateLedgerListDom();
+
+        document.getElementById('ledgerSearchInput').addEventListener('input', e => {
+          state.ledgerQuery = e.target.value;
+          state.ledgerPage = 1;
+          updateLedgerListDom();
+        });
+        document.getElementById('ledgerScopeSelect').addEventListener('change', e => {
+          state.ledgerScope = e.target.value;
+          state.ledgerPage = 1;
+          updateLedgerListDom();
+        });
+        document.getElementById('ledgerTypeSelect').addEventListener('change', e => {
+          state.ledgerType = e.target.value;
+          state.ledgerPage = 1;
+          updateLedgerListDom();
+        });
+        document.getElementById('ledgerPageSizeSelect').addEventListener('change', e => {
+          state.ledgerPageSize = e.target.value === 'all' ? 'all' : Number(e.target.value);
+          state.ledgerPage = 1;
+          updateLedgerListDom();
+        });
+        return;
+      }
+
+      if (state.ledgerSubView === 'queue') {
+        const labels = {
+          source_conflict: 'Source Conflicts',
+          duplicate_candidate: 'Duplicate Candidates',
+          provisional: 'Provisional Items',
+          transaction_review: 'Needs Review',
+          source_parse_failure: 'Parse Failures',
+          missing_category: 'Missing Category',
+          data_quality: 'Data Quality'
+        };
+        const defaultStatusByBucket = {
+          source_conflict: 'Conflict',
+          duplicate_candidate: 'Duplicate',
+          provisional: 'Provisional',
+          transaction_review: 'Needs Review',
+          source_parse_failure: 'Parse Failed',
+          missing_category: 'No Category',
+          data_quality: 'Date-Only'
+        };
+
+        const keys = Object.keys(labels).filter(k => (rev.groups[k] || []).length > 0);
+        let qBody = '';
+        if (!keys.length) {
+          qBody = '<div class="card c-income">All clear! No unresolved review items, duplicates, or conflicts.</div>';
+        } else {
+          keys.forEach((k, idx) => {
+            const listHtml = rev.groups[k].map(item => {
+              const badgeText = item.statusBadge || defaultStatusByBucket[k] || 'Review';
+              const badgeCls = k === 'source_parse_failure' || k === 'source_conflict' ? 'err' : (k === 'data_quality' ? 'sky' : 'warn');
+              const rightAmt = (item.amount !== null && item.amount !== undefined)
+                ? '<span class="num">' + fmtAmt(item.amount) + '</span>'
+                : '<span class="badge ' + badgeCls + '">' + esc(badgeText) + '</span>';
+              const actionPill = '<button type="button" class="pill" style="padding:3px 9px;font-size:10px;" onclick="event.stopPropagation(); openQueueItemDrawer(\'' + escAttr(k) + '\', \'' + escAttr(item.caseId) + '\')">Resolve</button>';
+
+              return `
+                <div class="row-item" onclick="openQueueItemDrawer('${escAttr(k)}', '${escAttr(item.caseId)}')">
+                  <div class="row-main">
+                    <div class="row-title">${esc(item.title)} <span class="badge ${badgeCls}">${esc(badgeText)}</span></div>
+                    <div class="row-sub">${esc(item.date)} · ${esc(item.reason)}</div>
+                  </div>
+                  <div class="row-amt">${rightAmt}${actionPill}</div>
+                </div>
+              `;
+            }).join('');
+
+            qBody += renderCollapsibleCard(
+              'queue_' + k,
+              labels[k],
+              '<span class="badge warn">' + rev.groups[k].length + '</span>',
+              '<div class="list">' + listHtml + '</div>',
+              '',
+              true
+            );
+          });
+        }
+
+        document.getElementById('mainView').innerHTML = `
+          <div class="view-animate" style="display:flex;flex-direction:column;gap:10px;">
+            ${subStrip}
+            ${renderCollapsibleCard('ledger_integrity', 'Ingestion Audit & Rule Health', '<span class="badge ok">' + (ing.avgConfidencePct || 0) + '% conf</span>', integrityBody, '', true)}
+            ${qBody}
+          </div>
+        `;
+        return;
+      }
+
+      const archBody = '<div class="list">' + (archived.map(a => `
+        <div class="row-item">
+          <div class="row-main">
+            <div class="row-title">${esc(a.merchant)}</div>
+            <div class="row-sub">${esc(a.date)} · ${esc(a.reason || 'Archived')}</div>
+          </div>
+          <div class="row-amt">
+            <span class="num">${fmtAmt(a.amount)}</span>
+            ${a.transactionId ? `<button class="pill" onclick="restoreTransaction('${escAttr(a.transactionId)}')">Restore</button>` : ''}
+          </div>
+        </div>
+      `).join('') || '<div class="c-muted">No archived items.</div>') + '</div>';
+
+      document.getElementById('mainView').innerHTML = `
+        <div class="view-animate" style="display:flex;flex-direction:column;gap:10px;">
+          ${subStrip}
+          ${renderCollapsibleCard('queue_archived', 'Rejected & Archived Log', '<span class="badge">' + archived.length + '</span>', archBody, '', true)}
+        </div>
+      `;
+    }
+
+    function renderTxnRow(t) {
+      const cls = t.txnType === 'income' || t.txnType === 'refund' ? 'c-income' : (t.txnType === 'investment' ? 'c-invest' : (t.txnType === 'card_payment' || t.txnType === 'transfer' ? 'c-transfer' : 'c-expense'));
+      const flagBadge = t.isExcluded ? ' <span class="badge warn">' + esc(t.validationFlag || t.reviewStatus) + '</span>' : '';
+      const confBadge = (t.categoryConfidence !== null && t.categoryConfidence !== undefined && t.categoryConfidence > 0)
+        ? ' · ' + Math.round(t.categoryConfidence * 100) + '% conf'
+        : '';
+      return `
+        <div class="row-item" onclick="openTxnDetailSheet('${escAttr(t.transactionId)}')">
+          <div class="row-main">
+            <div class="row-title">${esc(t.merchant)}${flagBadge}</div>
+            <div class="row-sub">${esc(t.date)} · ${esc(t.category)} · ${esc(t.accountLabel)}${confBadge}</div>
+          </div>
+          <div class="row-amt num ${cls}">${fmtAmt(t.signedAmount, t.currency)}</div>
+        </div>
+      `;
+    }
+
+    function findQueueItem(bucket, caseId) {
+      const groups = (state.bootstrap && state.bootstrap.review && state.bootstrap.review.groups) || {};
+      const list = groups[bucket] || [];
+      return list.find(x => x.caseId === caseId) || null;
+    }
+
+    function refreshBootstrapFromAction(res) {
+      if (res && res.data && res.data.bootstrap) {
+        applyBootstrapData(res.data.bootstrap, res.meta);
+      } else {
+        loadBootstrap(state.period, state.viewMode);
+      }
+    }
+
+    function openQueueItemDrawer(bucket, caseId) {
+      const item = findQueueItem(bucket, caseId);
+      if (!item) return;
+
+      if (bucket === 'source_parse_failure' || (item.sourceId && !item.transactionId)) {
+        openSourceResolveSheet(item);
+        return;
+      }
+      if (item.transactionId) {
+        openReviewActionSheet(item);
+      }
+    }
+
+    function openSourceResolveSheet(item) {
+      const sourceId = item.sourceId || item.caseId;
+      const meta = (state.bootstrap && state.bootstrap.metadata) || {};
+      const cats = meta.categories || ['Uncategorized'];
+      const accs = meta.accounts || [];
+      const today = new Date().toISOString().slice(0, 10);
+
+      openSheet('Resolve Queue Source', `
+        <div class="c-muted" style="margin-bottom:8px;">Source ID: <strong>${esc(sourceId)}</strong>${item.transactionId ? ' · Linked Txn: <strong>' + esc(item.transactionId) + '</strong>' : ''}</div>
+        <div id="srcMetaBox" class="c-muted" style="margin-bottom:8px;">Loading Source Log details...</div>
+        <div class="raw-body-box" id="srcRawBody">Fetching raw message body...</div>
+
+        <form id="promoteSourceForm" class="form-grid">
+          <div class="form-row-2">
+            <div>
+              <label class="field-label">Type</label>
+              <select id="spType">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+                <option value="refund">Refund</option>
+                <option value="investment">Investment / Sweep</option>
+                <option value="card_payment">Card Settlement</option>
+                <option value="transfer">Internal Transfer</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Amount (₹)</label>
+              <input type="number" id="spAmount" step="0.01" min="0.01" value="${item.amount !== null && item.amount !== undefined ? Math.abs(Number(item.amount)) : ''}" required>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Merchant / Payee</label>
+            <input type="text" id="spMerchant" placeholder="e.g., Swiggy, Uber, Amazon" required>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label class="field-label">Category</label>
+              <select id="spCategory">
+                ${cats.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('')}
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Account</label>
+              <select id="spAccount">
+                <option value="">Default / Unspecified</option>
+                ${accs.map(a => '<option value="' + esc(a.code) + '">' + esc(a.label) + '</option>').join('')}
+              </select>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label class="field-label">Date</label>
+              <input type="date" id="spDate" value="${today}" required>
+            </div>
+            <div>
+              <label class="field-label">Notes</label>
+              <input type="text" id="spNotes" value="Promoted from ${esc(sourceId)}">
+            </div>
+          </div>
+          <div id="srcResolveErr" class="c-expense"></div>
+          <div class="form-row-2">
+            <button type="submit" class="btn-primary" id="btnPromoteSource">Promote to Ledger</button>
+            <button type="button" class="btn-danger" id="btnIgnoreSource">Ignore (OTP / Non-Financial)</button>
+          </div>
+          ${item.transactionId ? '<button type="button" class="pill" id="btnSourceConflictActions">Approve / Archive Conflict</button>' : ''}
+        </form>
+      `);
+
+      if (item.transactionId) {
+        document.getElementById('btnSourceConflictActions').addEventListener('click', () => openReviewActionSheet(item));
+      }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          const metaBox = document.getElementById('srcMetaBox');
+          const bodyEl = document.getElementById('srcRawBody');
+          if (!metaBox || !bodyEl) return;
+          if (!res || !res.success || !res.data) {
+            metaBox.textContent = (res && res.error) || 'Failed to load Source Log detail.';
+            bodyEl.textContent = '';
+            return;
+          }
+          const d = res.data;
+          metaBox.innerHTML =
+            '<div><strong>' + esc(d.sourceType || 'Source') + '</strong> · ' + esc(d.receivedAt || '') + '</div>' +
+            (d.sender ? '<div>From: ' + esc(d.sender) + '</div>' : '') +
+            (d.subject ? '<div>Subject: ' + esc(d.subject) + '</div>' : '') +
+            (d.processingError ? '<div class="c-expense">Error: ' + esc(d.processingError) + '</div>' : '');
+          bodyEl.textContent = d.rawBody || '(Empty Raw Body)';
+          if (d.extractedAmount !== null && d.extractedAmount !== undefined) {
+            const amtEl = document.getElementById('spAmount');
+            if (amtEl && !amtEl.value) amtEl.value = Math.abs(Number(d.extractedAmount));
+          }
+          if (d.receivedAt && /^\d{4}-\d{2}-\d{2}/.test(d.receivedAt)) {
+            const dtEl = document.getElementById('spDate');
+            if (dtEl) dtEl.value = d.receivedAt.slice(0, 10);
+          }
+        })
+        .withFailureHandler(err => {
+          const metaBox = document.getElementById('srcMetaBox');
+          if (metaBox) metaBox.textContent = err.message || 'Error loading source detail.';
+        })
+        .PFIS_MOBILE_GET_SOURCE_DETAIL({ sessionTicket: SESSION_TICKET, sourceId: sourceId });
+
+      document.getElementById('promoteSourceForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const btn = document.getElementById('btnPromoteSource');
+        const errEl = document.getElementById('srcResolveErr');
+        btn.disabled = true; btn.textContent = 'Promoting...'; errEl.textContent = '';
+
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false; btn.textContent = 'Promote to Ledger';
+            if (!res || !res.success) { errEl.textContent = (res && res.error) || 'Promote failed.'; return; }
+            refreshBootstrapFromAction(res); closeSheet();
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = 'Promote to Ledger'; errEl.textContent = err.message || 'Server error.';
+          })
+          .PFIS_MOBILE_RESOLVE_SOURCE({
+            sessionTicket: SESSION_TICKET, requestId: generateUuid(), sourceId: sourceId, action: 'PROMOTE',
+            period: state.period, viewMode: state.viewMode, txnType: document.getElementById('spType').value,
+            amount: Number(document.getElementById('spAmount').value), merchant: document.getElementById('spMerchant').value,
+            category: document.getElementById('spCategory').value, accountCode: document.getElementById('spAccount').value,
+            date: document.getElementById('spDate').value, userNotes: document.getElementById('spNotes').value,
+            reason: 'Fixed and promoted parse failure from Queue'
+          });
+      });
+
+      document.getElementById('btnIgnoreSource').addEventListener('click', () => {
+        const btn = document.getElementById('btnIgnoreSource');
+        const errEl = document.getElementById('srcResolveErr');
+        btn.disabled = true; btn.textContent = 'Ignoring...'; errEl.textContent = '';
+
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false; btn.textContent = 'Ignore (OTP / Non-Financial)';
+            if (!res || !res.success) { errEl.textContent = (res && res.error) || 'Ignore failed.'; return; }
+            refreshBootstrapFromAction(res); closeSheet();
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = 'Ignore (OTP / Non-Financial)'; errEl.textContent = err.message || 'Server error.';
+          })
+          .PFIS_MOBILE_RESOLVE_SOURCE({
+            sessionTicket: SESSION_TICKET, requestId: generateUuid(), sourceId: sourceId, action: 'IGNORE',
+            period: state.period, viewMode: state.viewMode, reason: 'Ignored OTP / non-financial source from Queue'
+          });
+      });
+    }
+
+    function openReviewActionSheet(item) {
+      const txnId = item.transactionId;
+      const defaultReason = item.caseType === 'source_conflict'
+        ? 'Resolved source conflict in Queue'
+        : (item.caseType === 'duplicate_candidate' ? 'Verified duplicate/valid in Queue' : 'Approved in Review Queue');
+      const archiveLabel = item.caseType === 'source_conflict' ? 'Archive Conflict' : 'Archive / Reject';
+
+      openSheet('Resolve Queue Item', `
+        <div class="hero-val num">${item.amount !== null && item.amount !== undefined ? fmtAmt(item.amount, item.currency) : ''}</div>
+        <div style="font-weight:700;margin-top:4px;">${esc(item.title)} <span class="badge warn">${esc(item.statusBadge)}</span></div>
+        <div class="c-muted" style="margin:4px 0 12px;">${esc(txnId)} · ${esc(item.date)} · ${esc(item.reason)}</div>
+
+        <div class="form-grid">
+          <div>
+            <label class="field-label">Resolution Reason</label>
+            <input type="text" id="qResolveReason" value="${esc(defaultReason)}">
+          </div>
+          <div id="qResolveErr" class="c-expense"></div>
+          <div class="form-row-2">
+            <button type="button" class="btn-primary" id="btnQueueApprove">Approve</button>
+            <button type="button" class="btn-danger" id="btnQueueArchive">${esc(archiveLabel)}</button>
+          </div>
+          <button type="button" class="pill" id="btnQueueEditFull" style="margin-top:4px;">Edit Full Transaction Details</button>
+        </div>
+      `);
+
+      document.getElementById('btnQueueApprove').addEventListener('click', () => {
+        const reason = document.getElementById('qResolveReason').value.trim() || 'Approved in Queue';
+        const btn = document.getElementById('btnQueueApprove');
+        const errEl = document.getElementById('qResolveErr');
+        btn.disabled = true; btn.textContent = 'Approving...'; errEl.textContent = '';
+
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false; btn.textContent = 'Approve';
+            if (!res || !res.success) { errEl.textContent = (res && res.error) || 'Approval failed.'; return; }
+            refreshBootstrapFromAction(res); closeSheet();
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = 'Approve'; errEl.textContent = err.message || 'Server error.';
+          })
+          .PFIS_MOBILE_UPDATE_TXN({
+            sessionTicket: SESSION_TICKET, requestId: generateUuid(), transactionId: txnId,
+            period: state.period, viewMode: state.viewMode, reason: reason,
+            updates: { needsReview: false, reviewStatus: 'Approved', reviewReason: '', validationFlag: 'VALID' }
+          });
+      });
+
+      document.getElementById('btnQueueArchive').addEventListener('click', () => {
+        const reason = document.getElementById('qResolveReason').value.trim() || 'Archived conflict from Queue';
+        const btn = document.getElementById('btnQueueArchive');
+        const errEl = document.getElementById('qResolveErr');
+        btn.disabled = true; btn.textContent = 'Archiving...'; errEl.textContent = '';
+
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false; btn.textContent = archiveLabel;
+            if (!res || !res.success) { errEl.textContent = (res && res.error) || 'Archive failed.'; return; }
+            refreshBootstrapFromAction(res); closeSheet();
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = archiveLabel; errEl.textContent = err.message || 'Server error.';
+          })
+          .PFIS_MOBILE_ARCHIVE_TXN({
+            sessionTicket: SESSION_TICKET, requestId: generateUuid(), transactionId: txnId,
+            period: state.period, viewMode: state.viewMode, reason: reason
+          });
+      });
+
+      document.getElementById('btnQueueEditFull').addEventListener('click', () => openTxnDetailSheet(txnId));
+    }
+
+    // ========================================================================
+    // TAB 3: ACCOUNTS (Liquidity Runway, Cards, Commitments, Recon & Cycles)
+    // ========================================================================
+
+    function renderAccountsTab() {
+      const acc = state.bootstrap.accounts || {};
+      const banks = acc.banksAndWallets || [];
+      const cards = acc.creditCards || [];
+      const recon = acc.cardReconciliation || [];
+      const sweeps = acc.savingsSweeps || [];
+      const cycles = acc.cardCycles || [];
+      const obligations = (state.bootstrap.metadata && state.bootstrap.metadata.recurringObligations) || [];
+      const a = getActiveAnalytics();
+      const ins = (a && a.insights) || {};
+      const rw = ins.runway || {};
+      const cs = ins.cardsSummary || {};
+
+      const banksTotal = round2Val(banks.reduce((s, b) => s + (Number(b.amount) || 0), 0));
+      const cardsTotal = round2Val(cards.reduce((s, c) => s + (Number(c.amount) || 0), 0));
+      const confirmedCommitments = rw.confirmedMonthly || 0;
+      const runwayText = rw.runwayMonths !== null && rw.runwayMonths !== undefined ? (rw.runwayMonths + ' mo') : '—';
+
+      const transferAlertsHtml = (rw.transferAlerts || []).map(al => `
+        <div class="alert-banner-card ${al.severity === 'err' ? 'err' : ''}">
+          <div style="min-width:0;">
+            <strong class="${al.severity === 'err' ? 'c-expense' : 'c-amber'}">${esc(al.title)}</strong>
+            <div class="c-muted">${esc(al.detail)}</div>
+          </div>
+          <button class="pill active" onclick="openSweepLogSheet()">Log Transfer</button>
+        </div>
+      `).join('');
+
+      const readinessLine = `
+        <div class="recon-strip" style="margin-bottom: 0;">
+          <div class="recon-cell">
+            <span class="recon-lbl">Total Liquid Cash</span>
+            <span class="recon-val num c-income">${fmtAmt(banksTotal)}</span>
+          </div>
+          <div class="recon-cell">
+            <span class="recon-lbl">True Liquid Runway</span>
+            <span class="recon-val num c-teal">${esc(runwayText)}</span>
+          </div>
+          <div class="recon-cell">
+            <span class="recon-lbl">Confirmed Commitments</span>
+            <span class="recon-val num c-amber">${fmtAmt(confirmedCommitments)}/mo</span>
+          </div>
+          <div class="recon-cell">
+            <span class="recon-lbl">Card Bill Share</span>
+            <span class="recon-val num c-sky">${fmtAmt(cs.cardSettlementsPeriod || 0)} (${cs.cardShareOfOutflowPct || 0}%)</span>
+          </div>
+        </div>
+      `;
+
+      const banksBody = `
+        <div class="list">
+          ${banks.map(b => `
+            <div class="row-item">
+              <div class="row-main"><div class="row-title">${esc(b.label)}</div><div class="row-sub">${esc(b.positionLabel)}</div></div>
+              <div class="row-amt">
+                <span class="num c-income">${fmtAmt(b.amount)}</span>
+                <button class="pill" style="padding:3px 8px;font-size:10px;" onclick="event.stopPropagation(); openEditBaselineSheet('${escAttr(b.accountCode)}')">Edit</button>
+              </div>
+            </div>
+          `).join('') || '<div class="c-muted">No bank accounts found.</div>'}
+        </div>
+      `;
+
+      const cardsBody = `
+        <div class="card-toolbar">
+          <button class="pill active" onclick="openCardReconSheet()">+ Log Card Snapshot</button>
+        </div>
+        <div class="list">
+          ${cards.map(c => {
+            const util = c.utilizationPct || 0;
+            const limitInfo = (c.creditLimit !== null && c.creditLimit !== undefined && c.creditLimit > 0)
+              ? 'Limit ' + fmtAmt(c.creditLimit) + ' · Avail ' + fmtAmt(c.availableLimit) + ' (' + util + '% used)'
+              : c.positionLabel;
+            return `
+            <div class="row-item" style="flex-direction:column;align-items:stretch;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;">
+                <div class="row-main"><div class="row-title">${esc(c.label)}</div><div class="row-sub">${esc(limitInfo)}</div></div>
+                <div class="row-amt">
+                  <span class="num c-expense">${fmtAmt(c.amount)}</span>
+                  <button class="pill" style="padding:3px 8px;font-size:10px;" onclick="event.stopPropagation(); openEditBaselineSheet('${escAttr(c.accountCode)}')">Edit</button>
+                </div>
+              </div>
+              ${c.creditLimit > 0 ? '<div class="prog-track"><div class="prog-fill" style="width:' + Math.min(100, util) + '%;background:' + (util > 70 ? 'var(--expense)' : (util > 30 ? 'var(--amber)' : 'var(--income)')) + ';"></div></div>' : ''}
+            </div>
+          `;
+          }).join('') || '<div class="c-muted">No credit cards found.</div>'}
+        </div>
+      `;
+
+      const commitmentsBody = `
+        <div class="list">
+          ${obligations.map(o => {
+            const st = String(o.verificationStatus || '').trim();
+            const isConf = /\bCONFIRMED\b/i.test(st) && !/\bUNCONFIRMED\b/i.test(st);
+            return `
+              <div class="row-item">
+                <div class="row-main">
+                  <div class="row-title">${esc(o.name)} <span class="badge ${isConf ? 'ok' : 'warn'}">${esc(st || 'Configured')}</span></div>
+                  <div class="row-sub">${esc(o.cadence)} · ${esc(o.category)}${o.nextPaymentDate ? ' · Next: ' + esc(o.nextPaymentDate) : ''}</div>
+                </div>
+                <div class="row-amt num c-amber">${fmtAmt(o.estimatedMonthly || o.typicalAmount)}/mo</div>
+              </div>
+            `;
+          }).join('') || '<div class="c-muted">No recurring commitments configured.</div>'}
+        </div>
+      `;
+
+      const reconBody = `
+        <div class="c-muted" style="font-size:11px;margin-bottom:8px;">
+          Statement audit trail: verifies that your bank card bill payments match actual card statements with ₹0 hidden variance.
+        </div>
+        <div class="card-toolbar">
+          <button class="pill" onclick="openCardReconSheet()">+ Log Card Snapshot</button>
+        </div>
+        <div class="list">
+          ${recon.slice(0, 10).map(r => {
+            const keys = Object.keys(r).filter(k => k && k.charAt(0) !== '_');
+            const title = r.Card ? r.Card : (keys[0] ? (keys[0] + ': ' + r[keys[0]]) : 'Entry');
+            const subKeys = keys.filter(k => k !== 'Card');
+            const sub = subKeys.map(k => k + ': ' + r[k]).join(' · ');
+            return '<div class="row-item"><div class="row-main"><div class="row-title">' + esc(title) + '</div><div class="row-sub">' + esc(sub) + '</div></div></div>';
+          }).join('') || '<div class="c-muted">No reconciliation rows found.</div>'}
+        </div>
+      `;
+
+      const sweepsBody = `
+        <div class="card-toolbar">
+          <button class="pill active" onclick="openSweepLogSheet()">+ Log Sweep</button>
+        </div>
+        <div class="list">
+          ${sweeps.map(s => {
+            const kind = s.entryKind || (String(s.statusLabel || '').toLowerCase().indexOf('transfer') !== -1 ? 'internal_transfer' : 'investment_sip');
+            const badgeText = s.badgeLabel || (kind === 'savings_sweep' ? 'Savings Sweep' : (kind === 'investment_sip' ? 'Investment (SIP)' : 'Internal Transfer'));
+            const badgeCls = kind === 'savings_sweep' ? 'teal' : (kind === 'investment_sip' ? 'inv' : 'sky');
+            const amtCls = kind === 'savings_sweep' ? 'c-teal' : (kind === 'investment_sip' ? 'c-invest' : 'c-transfer');
+            return `
+              <div class="row-item" onclick="${s.transactionId ? "openTxnDetailSheet('" + escAttr(s.transactionId) + "')" : ''}">
+                <div class="row-main">
+                  <div class="row-title">${esc(s.merchant)} <span class="badge ${badgeCls}">${esc(badgeText)}</span></div>
+                  <div class="row-sub">${esc(s.date)} · ${esc(s.statusLabel)}</div>
+                </div>
+                <div class="row-amt num ${amtCls}">${fmtAmt(s.amount)}</div>
+              </div>
+            `;
+          }).join('') || '<div class="c-muted">No savings sweeps, SIPs, or internal transfers recorded.</div>'}
+        </div>
+      `;
+
+      const cyclesSection = cycles.length ? renderCollapsibleCard(
+        'acc_cycles',
+        'Card Billing Settlement Cycles',
+        '<span class="badge sky">' + cycles.length + ' cycles</span>',
+        '<div class="list">' + cycles.map(cy => `
+          <div class="row-item">
+            <div class="row-main">
+              <div class="row-title">Cycle ${esc(cy.cycleMonth)} <span class="badge ok">${esc(cy.status || 'Settled')}</span></div>
+              <div class="row-sub">${cy.payDate ? 'Paid: ' + esc(cy.payDate) : ''}${cy.notes ? ' · ' + esc(cy.notes) : ''}</div>
+            </div>
+            <div class="row-amt num c-sky">${fmtAmt(cy.totalSettled)}</div>
+          </div>
+        `).join('') + '</div>',
+        '',
+        true
+      ) : '';
+
+      const html = `
+        <div class="view-animate" style="display:flex;flex-direction:column;gap:10px;">
+          ${transferAlertsHtml}
+          ${readinessLine}
+          <div class="grid-cards">
+            ${renderCollapsibleCard('acc_banks', 'Banks & Wallets', '<span class="badge ok num">' + banks.length + ' · ' + fmtAmt(banksTotal) + '</span>', banksBody, '', true)}
+            ${renderCollapsibleCard('acc_cards', 'Credit Card Obligations', '<span class="badge err num">' + cards.length + ' · ' + fmtAmt(cardsTotal) + '</span>', cardsBody, '', true)}
+            ${renderCollapsibleCard('acc_commitments', 'Recurring Commitments & EMIs', '<span class="badge warn num">' + fmtAmt(confirmedCommitments) + '/mo</span>', commitmentsBody, '', true)}
+            ${renderCollapsibleCard('acc_sweeps', 'Savings Sweeps, SIPs & Transfers', '<span class="badge inv">' + sweeps.length + ' entries</span>', sweepsBody, '', true)}
+            ${renderCollapsibleCard('acc_recon', 'Card Reconciliation Log', '<span class="badge">' + recon.length + ' snapshots</span>', reconBody, '', true)}
+            ${cyclesSection}
+          </div>
+        </div>
+      `;
+      document.getElementById('mainView').innerHTML = html;
+    }
+
+    function openCardReconSheet() {
+      const meta = (state.bootstrap && state.bootstrap.metadata) || {};
+      const banks = meta.banks || [];
+      const cards = (state.bootstrap && state.bootstrap.accounts && state.bootstrap.accounts.creditCards) || [];
+      const today = new Date().toISOString().slice(0, 10);
+
+      openSheet('Log Card Reconciliation Snapshot', `
+        <form id="cardReconForm" class="form-grid">
+          <div class="form-row-2">
+            <div><label class="field-label">Snapshot Date</label><input type="date" id="crDate" value="${today}" required></div>
+            <div><label class="field-label">Bank</label><input type="text" id="crBank" list="crBankList" placeholder="e.g., HDFC, ICICI"><datalist id="crBankList">${banks.map(b => '<option value="' + esc(b) + '">').join('')}</datalist></div>
+          </div>
+          <div><label class="field-label">Card Name</label><input type="text" id="crCard" list="crCardList" placeholder="e.g., HDFC Millennia" required><datalist id="crCardList">${cards.map(c => '<option value="' + esc(c.label) + '">').join('')}</datalist></div>
+          <div class="form-row-2">
+            <div><label class="field-label">Actual Outstanding (₹)</label><input type="number" id="crOut" step="0.01" value="0" required></div>
+            <div><label class="field-label">Variance (₹)</label><input type="number" id="crVar" step="0.01" value="0"></div>
+          </div>
+          <div class="form-row-2">
+            <div><label class="field-label">Reconciliation Status</label><select id="crStatus"><option value="MATCHED">MATCHED</option><option value="VARIANCE_FOUND">VARIANCE_FOUND</option><option value="SETTLED">SETTLED</option></select></div>
+            <div><label class="field-label">Notes</label><input type="text" id="crNotes" placeholder="Statement verified"></div>
+          </div>
+          <div id="crErr" class="c-expense"></div>
+          <button type="submit" class="btn-primary" id="btnCrSubmit">Save Snapshot</button>
+        </form>
+      `);
+
+      document.getElementById('cardReconForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const btn = document.getElementById('btnCrSubmit');
+        const errEl = document.getElementById('crErr');
+        btn.disabled = true; btn.textContent = 'Saving...'; errEl.textContent = '';
+
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false; btn.textContent = 'Save Snapshot';
+            if (!res || !res.success) { errEl.textContent = (res && res.error) || 'Save failed.'; return; }
+            if (res.data && res.data.bootstrap) applyBootstrapData(res.data.bootstrap, res.meta);
+            closeSheet();
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = 'Save Snapshot'; errEl.textContent = err.message || 'Server error.';
+          })
+          .PFIS_MOBILE_ADD_ACCOUNT_RECORD({
+            sessionTicket: SESSION_TICKET, requestId: generateUuid(), recordType: 'CARD_RECON',
+            period: state.period, viewMode: state.viewMode, snapshotDate: document.getElementById('crDate').value,
+            bank: document.getElementById('crBank').value, cardName: document.getElementById('crCard').value,
+            actualOutstanding: Number(document.getElementById('crOut').value), variance: Number(document.getElementById('crVar').value),
+            reconciliationStatus: document.getElementById('crStatus').value, notes: document.getElementById('crNotes').value
+          });
+      });
+    }
+
+    function openSweepLogSheet() {
+      const meta = (state.bootstrap && state.bootstrap.metadata) || {};
+      const accs = meta.accounts || [];
+      const today = new Date().toISOString().slice(0, 10);
+
+      openSheet('Log Savings Sweep / Transfer', `
+        <form id="sweepForm" class="form-grid">
+          <div class="form-row-2">
+            <div><label class="field-label">Date</label><input type="date" id="swDate" value="${today}" required></div>
+            <div><label class="field-label">Amount (₹)</label><input type="number" id="swAmount" step="0.01" min="0.01" placeholder="0.00" required></div>
+          </div>
+          <div class="form-row-2">
+            <div><label class="field-label">Source Account</label><select id="swSource"><option value="">Select Source</option>${accs.map(a => '<option value="' + esc(a.code) + '">' + esc(a.label) + '</option>').join('')}</select></div>
+            <div><label class="field-label">Destination Account / Goal</label><input type="text" id="swDest" placeholder="e.g., AXIS_SAVINGS, Emergency FD" required></div>
+          </div>
+          <div class="form-row-2">
+            <div><label class="field-label">Sweep Type</label><select id="swType"><option value="MANUAL_SWEEP">MANUAL_SWEEP</option><option value="AUTO_SWEEP">AUTO_SWEEP</option><option value="GOAL_SWEEP">GOAL_SWEEP</option></select></div>
+            <div><label class="field-label">Status</label><select id="swStatus"><option value="COMPLETED">COMPLETED</option><option value="PENDING">PENDING</option></select></div>
+          </div>
+          <div><label class="field-label">Notes</label><input type="text" id="swNotes" placeholder="Optional details"></div>
+          <div id="swErr" class="c-expense"></div>
+          <button type="submit" class="btn-primary" id="btnSwSubmit">Save Sweep</button>
+        </form>
+      `);
+
+      document.getElementById('sweepForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const btn = document.getElementById('btnSwSubmit');
+        const errEl = document.getElementById('swErr');
+        btn.disabled = true; btn.textContent = 'Saving...'; errEl.textContent = '';
+
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false; btn.textContent = 'Save Sweep';
+            if (!res || !res.success) { errEl.textContent = (res && res.error) || 'Save failed.'; return; }
+            if (res.data && res.data.bootstrap) applyBootstrapData(res.data.bootstrap, res.meta);
+            closeSheet();
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = 'Save Sweep'; errEl.textContent = err.message || 'Server error.';
+          })
+          .PFIS_MOBILE_ADD_ACCOUNT_RECORD({
+            sessionTicket: SESSION_TICKET, requestId: generateUuid(), recordType: 'SAVINGS_SWEEP',
+            period: state.period, viewMode: state.viewMode, date: document.getElementById('swDate').value,
+            amount: Number(document.getElementById('swAmount').value), sourceAccount: document.getElementById('swSource').value,
+            destinationAccount: document.getElementById('swDest').value, sweepType: document.getElementById('swType').value,
+            sweepStatus: document.getElementById('swStatus').value, notes: document.getElementById('swNotes').value
+          });
+      });
+    }
+
+    function openEditBaselineSheet(accountCode) {
+      const acc = state.bootstrap && state.bootstrap.accounts || {};
+      const allAccs = (acc.banksAndWallets || []).concat(acc.creditCards || []);
+      const target = allAccs.find(a => a.accountCode === accountCode) || { accountCode: accountCode, label: accountCode };
+
+      openSheet('Edit Account Balance', `
+        <div class="c-muted" style="margin-bottom:10px;">Account: <strong>${esc(target.label)}</strong> (${esc(target.accountCode)})</div>
+        <form id="baselineForm" class="form-grid">
+          <div class="form-row-2">
+            <div><label class="field-label">Baseline Balance (₹)</label><input type="number" id="blBase" step="0.01" value="${target.baselineBalance !== null && target.baselineBalance !== undefined ? target.baselineBalance : ''}" placeholder="Leave blank to keep"></div>
+            <div><label class="field-label">Live Balance (₹)</label><input type="number" id="blLive" step="0.01" value="${target.configLiveBalance !== null && target.configLiveBalance !== undefined ? target.configLiveBalance : ''}" placeholder="Leave blank to keep"></div>
+          </div>
+          <div><label class="field-label">Audit Reason</label><input type="text" id="blReason" value="Reconciled balance via Accounts tab" required></div>
+          <div id="blErr" class="c-expense"></div>
+          <button type="submit" class="btn-primary" id="btnBlSubmit">Update Config Balance</button>
+        </form>
+      `);
+
+      document.getElementById('baselineForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const btn = document.getElementById('btnBlSubmit');
+        const errEl = document.getElementById('blErr');
+        btn.disabled = true; btn.textContent = 'Updating...'; errEl.textContent = '';
+
+        const baseVal = document.getElementById('blBase').value;
+        const liveVal = document.getElementById('blLive').value;
+
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false; btn.textContent = 'Update Config Balance';
+            if (!res || !res.success) { errEl.textContent = (res && res.error) || 'Update failed.'; return; }
+            if (res.data && res.data.bootstrap) applyBootstrapData(res.data.bootstrap, res.meta);
+            closeSheet();
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = 'Update Config Balance'; errEl.textContent = err.message || 'Server error.';
+          })
+          .PFIS_MOBILE_ADD_ACCOUNT_RECORD({
+            sessionTicket: SESSION_TICKET, requestId: generateUuid(), recordType: 'UPDATE_BASELINE',
+            period: state.period, viewMode: state.viewMode, accountCode: target.accountCode,
+            baselineBalance: baseVal !== '' ? Number(baseVal) : undefined,
+            liveBalance: liveVal !== '' ? Number(liveVal) : undefined,
+            reason: document.getElementById('blReason').value
+          });
+      });
+    }
+
+    // ========================================================================
+    // CRUD Sheets: Create, Read Detail + Audit History, Update, Archive
+    // ========================================================================
+
+    function openCreateSheet() {
+      const meta = (state.bootstrap && state.bootstrap.metadata) || {};
+      const cats = meta.categories || ['Uncategorized'];
+      const accs = meta.accounts || [];
+      const today = new Date().toISOString().slice(0, 10);
+
+      openSheet('New Manual Transaction', `
+        <form id="createForm" class="form-grid">
+          <div class="form-row-2">
+            <div><label class="field-label">Type</label><select id="cType" required><option value="expense">Expense</option><option value="income">Income</option><option value="refund">Refund</option><option value="investment">Investment / Sweep</option><option value="card_payment">Card Settlement</option><option value="transfer">Internal Transfer</option></select></div>
+            <div><label class="field-label">Amount (₹)</label><input type="number" id="cAmount" step="0.01" min="0.01" placeholder="0.00" required></div>
+          </div>
+          <div><label class="field-label">Merchant / Payee</label><input type="text" id="cMerchant" placeholder="e.g., Swiggy, Salary, Zerodha" required></div>
+          <div class="form-row-2">
+            <div><label class="field-label">Category</label><select id="cCategory">${cats.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('')}</select></div>
+            <div><label class="field-label">Account</label><select id="cAccount"><option value="">Default / Unspecified</option>${accs.map(a => '<option value="' + esc(a.code) + '">' + esc(a.label) + '</option>').join('')}</select></div>
+          </div>
+          <div class="form-row-2">
+            <div><label class="field-label">Date</label><input type="date" id="cDate" value="${today}" required></div>
+            <div><label class="field-label">Budget Month (YYYY-MM)</label><input type="text" id="cBudgetMonth" value="${today.slice(0, 7)}" pattern="\\d{4}-\\d{2}"></div>
+          </div>
+          <div><label class="field-label">Notes / Purpose</label><input type="text" id="cNotes" placeholder="Optional context"></div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;"><input type="checkbox" id="cRecurring"> Mark as Recurring Commitment</label>
+          <div id="createErr" class="c-expense"></div>
+          <button type="submit" class="btn-primary" id="btnCreateSubmit">Save Transaction</button>
+        </form>
+      `);
+
+      document.getElementById('createForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const btn = document.getElementById('btnCreateSubmit');
+        btn.disabled = true; btn.textContent = 'Saving...';
+
+        const payload = {
+          sessionTicket: SESSION_TICKET, requestId: generateUuid(), period: state.period, viewMode: state.viewMode,
+          txnType: document.getElementById('cType').value, amount: Number(document.getElementById('cAmount').value),
+          merchant: document.getElementById('cMerchant').value, category: document.getElementById('cCategory').value,
+          accountCode: document.getElementById('cAccount').value, date: document.getElementById('cDate').value,
+          budgetMonth: document.getElementById('cBudgetMonth').value, userNotes: document.getElementById('cNotes').value,
+          isRecurring: document.getElementById('cRecurring').checked
+        };
+
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false; btn.textContent = 'Save Transaction';
+            if (!res || !res.success) { document.getElementById('createErr').textContent = res && res.error ? res.error : 'Save failed.'; return; }
+            if (res.data && res.data.bootstrap) applyBootstrapData(res.data.bootstrap, res.meta);
+            closeSheet();
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = 'Save Transaction'; document.getElementById('createErr').textContent = err.message || 'Server error.';
+          })
+          .PFIS_MOBILE_CREATE_TXN(payload);
+      });
+    }
+
+    function openTxnDetailSheet(txnId) {
+      const tLocal = ((state.bootstrap && state.bootstrap.transactions) || []).find(x => x.transactionId === txnId);
+      if (!tLocal) return;
+      const meta = (state.bootstrap && state.bootstrap.metadata) || {};
+      const cats = (meta.categories || ['Uncategorized']).slice();
+      if (cats.indexOf(tLocal.category) === -1) cats.unshift(tLocal.category);
+
+      const confBadge = (tLocal.categoryConfidence !== null && tLocal.categoryConfidence !== undefined && tLocal.categoryConfidence > 0)
+        ? ' · Conf ' + Math.round(tLocal.categoryConfidence * 100) + '%'
+        : '';
+      const ruleBadge = tLocal.ruleApplied ? ' · Rule ' + esc(tLocal.ruleApplied) + (tLocal.ruleType ? ' (' + esc(tLocal.ruleType) + ')' : '') : '';
+
+      openSheet('Transaction Detail & Edit', `
+        <div class="hero-val num">${fmtAmt(tLocal.signedAmount, tLocal.currency)}</div>
+        <div class="c-muted" style="margin-bottom:10px;">${esc(tLocal.transactionId)} · ${esc(tLocal.date)}${confBadge}${ruleBadge}</div>
+
+        <form id="editForm" class="form-grid">
+          <div class="form-row-2">
+            <div><label class="field-label">Type</label><select id="eType">${['expense', 'income', 'refund', 'investment', 'card_payment', 'transfer'].map(tp => '<option value="' + tp + '"' + (tLocal.txnType === tp ? ' selected' : '') + '>' + tp + '</option>').join('')}</select></div>
+            <div><label class="field-label">Category</label><select id="eCat">${cats.map(c => '<option value="' + esc(c) + '"' + (tLocal.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('')}</select></div>
+          </div>
+          <div><label class="field-label">Merchant Cleaned</label><input type="text" id="eMerchant" value="${esc(tLocal.merchantCleaned || tLocal.merchant)}"></div>
+          <div class="form-row-2">
+            <div><label class="field-label">Budget Month</label><input type="text" id="eBudgetMonth" value="${esc(tLocal.budgetMonth)}" pattern="\\d{4}-\\d{2}"></div>
+            <div><label class="field-label">Validation / Review</label><select id="eValFlag">${['VALID', 'PROVISIONAL', 'DUPLICATE_CANDIDATE', 'SOURCE_CONFLICT'].map(f => '<option value="' + f + '"' + (tLocal.validationFlag === f ? ' selected' : '') + '>' + f + '</option>').join('')}</select></div>
+          </div>
+          <div><label class="field-label">User Notes</label><input type="text" id="eNotes" value="${esc(tLocal.userNotes)}"></div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;"><input type="checkbox" id="eRecurring" ${tLocal.isRecurring ? 'checked' : ''}> Is Recurring Commitment</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;"><input type="checkbox" id="eInternalTransfer" ${tLocal.isInternalTransfer ? 'checked' : ''}> Is Internal Transfer (Self-Transfer / Card Settlement)</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;"><input type="checkbox" id="eSaveRule"> Save merchant → category rule</label>
+          <div><label class="field-label">Audit Reason (Required for changes/archive)</label><input type="text" id="eReason" placeholder="e.g., Fixed category, resolved duplicate" required></div>
+          <div id="editErr" class="c-expense"></div>
+          <div class="form-row-2">
+            <button type="submit" class="btn-primary" id="btnSaveEdit">Save Changes</button>
+            <button type="button" class="btn-danger" id="btnArchiveTxn">Archive / Reject</button>
+          </div>
+        </form>
+
+        <details style="margin-top:14px;">
+          <summary>Ingestion Metadata, Source Log & Change Log</summary>
+          <div id="txnAuditBox" style="margin-top:8px;" class="c-muted">Loading audit history...</div>
+        </details>
+      `);
+
+      google.script.run
+        .withSuccessHandler(res => {
+          const box = document.getElementById('txnAuditBox');
+          if (!box) return;
+          if (!res || !res.success) { box.textContent = 'Could not load audit details.'; return; }
+          const d = res.data;
+          const sourcesHtml = (d.evidenceSummary || []).map(s =>
+            '<div class="kv"><span>Source (' + esc(s.channel) + ')</span><span>' + esc(s.sourceId) + ' · ' + esc(s.parseStatus) + '</span></div>'
+          ).join('') || '<div class="c-muted">No linked Source Log rows.</div>';
+          const changesHtml = (d.changeHistory || []).map(c =>
+            '<div class="kv"><span>' + esc(c.action) + ' ' + esc(c.field) + '</span><span>' + esc(c.newValue) + ' (' + esc(c.reason) + ')</span></div>'
+          ).join('') || '<div class="c-muted">No Change Log entries yet.</div>';
+
+          box.innerHTML =
+            '<div class="kv"><span>Account</span><span>' + esc(d.accountLabel) + '</span></div>' +
+            '<div class="kv"><span>Super Category</span><span>' + esc(d.superCategory || '—') + ' (' + esc(d.expenseNature) + ' · ' + esc(d.essentiality) + ')</span></div>' +
+            '<div class="kv"><span>Income Month</span><span>' + esc(d.incomeMonth) + '</span></div>' +
+            '<div class="kv"><span>Rule & Confidence</span><span>' + esc(d.ruleApplied || '—') + ' (' + esc(d.ruleType || '—') + ') · ' + (d.categoryConfidence !== null && d.categoryConfidence !== undefined ? Math.round(d.categoryConfidence * 100) + '%' : '—') + '</span></div>' +
+            '<div class="kv"><span>Reference</span><span>' + esc(d.referenceNo || '—') + '</span></div>' +
+            '<div style="margin-top:8px;"><strong>Source Log</strong>' + sourcesHtml + '</div>' +
+            '<div style="margin-top:8px;"><strong>Change Log</strong>' + changesHtml + '</div>';
+        })
+        .PFIS_MOBILE_GET_TRANSACTION_DETAIL({ sessionTicket: SESSION_TICKET, transactionId: txnId });
+
+      document.getElementById('editForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const reason = document.getElementById('eReason').value.trim();
+        if (!reason) { document.getElementById('editErr').textContent = 'Audit reason is required.'; return; }
+        const btn = document.getElementById('btnSaveEdit');
+        btn.disabled = true; btn.textContent = 'Saving...';
+
+        const nextType = document.getElementById('eType').value;
+        const nextCat = document.getElementById('eCat').value;
+        const nextMerchant = document.getElementById('eMerchant').value;
+        const nextRec = document.getElementById('eRecurring').checked;
+        const nextIntTransfer = document.getElementById('eInternalTransfer').checked;
+        const saveRule = document.getElementById('eSaveRule').checked;
+
+        google.script.run
+          .withSuccessHandler(res => {
+            if (!res || !res.success) {
+              btn.disabled = false; btn.textContent = 'Save Changes';
+              document.getElementById('editErr').textContent = res && res.error ? res.error : 'Update failed.';
+              return;
+            }
+            if (saveRule && nextMerchant.trim()) {
+              google.script.run
+                .withSuccessHandler(ruleRes => {
+                  btn.disabled = false; btn.textContent = 'Save Changes';
+                  if (ruleRes && ruleRes.success && ruleRes.data && ruleRes.data.bootstrap) applyBootstrapData(ruleRes.data.bootstrap, ruleRes.meta);
+                  else if (res.data && res.data.bootstrap) applyBootstrapData(res.data.bootstrap, res.meta);
+                  closeSheet();
+                })
+                .withFailureHandler(() => {
+                  btn.disabled = false; btn.textContent = 'Save Changes';
+                  if (res.data && res.data.bootstrap) applyBootstrapData(res.data.bootstrap, res.meta);
+                  closeSheet();
+                })
+                .PFIS_MOBILE_UPSERT_RULE({
+                  sessionTicket: SESSION_TICKET, requestId: generateUuid(), period: state.period, viewMode: state.viewMode,
+                  merchantContains: tLocal.merchantRaw || nextMerchant.trim(), category: nextCat,
+                  merchantOverride: nextMerchant.trim(), isRecurring: nextRec, typeOverride: nextType, priority: 50, reason: reason
+                });
+            } else {
+              btn.disabled = false; btn.textContent = 'Save Changes';
+              if (res.data && res.data.bootstrap) applyBootstrapData(res.data.bootstrap, res.meta);
+              closeSheet();
+            }
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = 'Save Changes';
+            document.getElementById('editErr').textContent = err.message || 'Server error.';
+          })
+          .PFIS_MOBILE_UPDATE_TXN({
+            sessionTicket: SESSION_TICKET, requestId: generateUuid(), transactionId: txnId,
+            period: state.period, viewMode: state.viewMode, reason: reason,
+            updates: {
+              txnType: nextType, category: nextCat, merchantCleaned: nextMerchant,
+              budgetMonth: document.getElementById('eBudgetMonth').value,
+              validationFlag: document.getElementById('eValFlag').value,
+              reviewStatus: document.getElementById('eValFlag').value === 'VALID' ? 'Approved' : 'Pending',
+              needsReview: document.getElementById('eValFlag').value !== 'VALID',
+              userNotes: document.getElementById('eNotes').value,
+              isRecurring: nextRec, isInternalTransfer: nextIntTransfer
+            }
+          });
+      });
+
+      document.getElementById('btnArchiveTxn').addEventListener('click', () => {
+        const reason = document.getElementById('eReason').value.trim();
+        if (!reason) { document.getElementById('editErr').textContent = 'Enter a mandatory reason to archive this transaction.'; return; }
+        google.script.run
+          .withSuccessHandler(res => {
+            if (!res || !res.success) { document.getElementById('editErr').textContent = res && res.error ? res.error : 'Archive failed.'; return; }
+            if (res.data && res.data.bootstrap) applyBootstrapData(res.data.bootstrap, res.meta);
+            closeSheet();
+          })
+          .PFIS_MOBILE_ARCHIVE_TXN({
+            sessionTicket: SESSION_TICKET, requestId: generateUuid(), transactionId: txnId,
+            period: state.period, viewMode: state.viewMode, reason: reason
+          });
+      });
+    }
+
+    function restoreTransaction(txnId) {
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res || !res.success) { renderErrorBanner((res && res.error) || 'Failed to restore archived transaction.'); return; }
+          refreshBootstrapFromAction(res);
+        })
+        .withFailureHandler(err => renderErrorBanner((err && err.message) || 'Server error while restoring transaction.'))
+        .PFIS_MOBILE_RESTORE_TXN({
+          sessionTicket: SESSION_TICKET, requestId: generateUuid(), transactionId: txnId,
+          period: state.period, viewMode: state.viewMode, reason: 'Restored from Rejected & Archive Log via Web App'
+        });
+    }
+
+    function openSettingsSheet() {
+      const b = state.bootstrap || {};
+      const p = b.privacy || {};
+      openSheet('PFIS Vault Settings & Status', `
+        <div class="kv">
+          <span>Appearance Theme</span>
+          <button class="pill" onclick="applyTheme(state.theme === 'dark' ? 'light' : 'dark'); openSettingsSheet();">
+            ${state.theme === 'dark' ? 'Dark Mode (Switch to Light)' : 'Light Mode (Switch to Dark)'}
+          </button>
+        </div>
+        <div class="kv"><span>Reporting Period</span><strong>${esc(state.period)}</strong></div>
+        <div class="kv"><span>Accounting View</span><span>${esc(state.viewMode)}</span></div>
+        <div class="kv"><span>PFIS_HIDE_INCOME</span><span>${p.hideIncome ? 'Enabled' : 'Disabled'}</span></div>
+        <div class="kv"><span>Time Zone</span><span>Asia/Kolkata (+05:30)</span></div>
+        ${b.workbookUrl ? '<div style="margin-top:14px;"><a class="btn-primary" style="text-decoration:none;display:inline-block;" href="' + esc(b.workbookUrl) + '" target="_blank" rel="noopener">Open Source Google Sheet</a></div>' : ''}
+      `);
+    }
+
+    function renderErrorBanner(msg) {
+      document.getElementById('mainView').innerHTML = `
+        <div class="banner-err">
+          <div><strong class="c-expense">Sync Error</strong><div class="c-muted">${esc(msg)}</div></div>
+          <button class="pill" onclick="loadBootstrap()">Retry</button>
+        </div>
+      `;
+    }
+
+    function openSheet(title, bodyHtml) {
+      document.getElementById('sheetTitle').textContent = title;
+      document.getElementById('sheetBody').innerHTML = bodyHtml;
+      document.getElementById('sheetBackdrop').classList.add('open');
+    }
+
+    function closeSheet() {
+      document.getElementById('sheetBackdrop').classList.remove('open');
+    }
+
+    function round2Val(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+
+    function fmtAmt(val, currency) {
+      if (val === null || val === undefined) return 'Hidden';
+      if (state.masked) return '••••';
+      return new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency || 'INR', maximumFractionDigits: 0 }).format(Number(val) || 0);
+    }
+
+    function fmtAxis(val) {
+      if (state.masked) return '••';
+      const n = Number(val) || 0;
+      const abs = Math.abs(n);
+      const sign = n < 0 ? '-' : '';
+      if (abs >= 100000) return sign + (abs / 100000).toFixed(1).replace(/\.0$/, '') + 'L';
+      if (abs >= 1000) return sign + Math.round(abs / 1000) + 'k';
+      return String(Math.round(n));
+    }
+
+    function fmtDelta(cur, prev, higherIsBetter) {
+      if (cur === null || prev === null || !prev) return '';
+      const pct = Math.round(((Number(cur) - Number(prev)) / Math.abs(Number(prev))) * 100);
+      if (pct === 0) return '<span class="badge">0%</span>';
+      const good = higherIsBetter ? pct > 0 : pct < 0;
+      return '<span class="badge ' + (good ? 'ok' : 'err') + '">' + (pct > 0 ? '+' : '') + pct + '%</span>';
+    }
+
+    function generateUuid() { return 'req-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10); }
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function escAttr(s) { return esc(s).replace(/\\/g, '\\\\'); }
+  
+    // ========================================================================
+    // v4.0.0: Executive Story, Spending/Budget, Wealth, Trends, Full-Screen,
+    //         Planning (Forecast + Simulator), Integrity Centre & Exec Report
+    // ========================================================================
+
+    function renderFinancialStoryCard(story) {
+      if (!story) return '';
+      const attHtml = (story.attentionItems || []).map(it => {
+        const clickJs = it.txnId
+          ? "openTxnDetailSheet('" + escAttr(it.txnId) + "')"
+          : (it.filterCategory
+              ? "filterLedgerByCat('" + escAttr(it.filterCategory) + "')"
+              : (it.tabTarget ? "switchTab('" + escAttr(it.tabTarget) + "')" : ''));
+        return `
+          <div class="attention-item ${it.severity === 'err' ? 'err' : (it.severity === 'sky' ? 'sky' : '')}" onclick="${clickJs}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-size:12px;">${esc(it.finding)}</strong>
+              <span class="badge ${it.severity === 'err' ? 'err' : (it.severity === 'sky' ? 'sky' : 'warn')}">${esc(it.confidence || 'Verified')}</span>
+            </div>
+            <div class="c-muted" style="font-size:11px;">${esc(it.reason)} · <strong>${esc(it.impact)}</strong> (${esc(it.comparison)})</div>
+            <div style="font-size:11px;color:var(--teal);">Action: ${esc(it.action)}</div>
+          </div>
+        `;
+      }).join('');
+
+      const body = `
+        <div class="story-grid">
+          <div class="story-box">
+            <div class="story-box-title">What Happened</div>
+            <ul class="story-bullet">${(story.whatHappened || []).map(s => '<li>' + esc(s) + '</li>').join('')}</ul>
+          </div>
+          <div class="story-box">
+            <div class="story-box-title">Why It Happened</div>
+            <ul class="story-bullet">${(story.whyItHappened || []).map(s => '<li>' + esc(s) + '</li>').join('')}</ul>
+          </div>
+          <div class="story-box">
+            <div class="story-box-title">What Happens Next</div>
+            <ul class="story-bullet">${(story.whatHappensNext || []).map(s => '<li>' + esc(s) + '</li>').join('')}</ul>
+          </div>
+        </div>
+        ${attHtml ? '<div style="margin-top:9px;display:flex;flex-direction:column;gap:6px;"><div class="story-box-title" style="color:var(--amber);">Prioritized Attention & Actions</div>' + attHtml + '</div>' : ''}
+      `;
+      return renderCollapsibleCard('flow_story', 'Executive Financial Story', '<span class="badge teal">Traceable Insights</span>', body, '', false);
+    }
+
+    function renderSpendingBudgetBody(si, natureSplit, essSplit) {
+      if (!si) return '<div class="c-muted">No spending intelligence available.</div>';
+      const pace = si.pace || {};
+      const rec = si.recurringVsOneTime || {};
+      const sm = si.smallTxns || {};
+      const natText = (natureSplit || []).filter(x => x.amount > 0).map(x => x.label + ': ' + fmtAmt(x.amount)).join(' · ') || '—';
+      const essText = (essSplit || []).filter(x => x.amount > 0).map(x => x.label + ': ' + fmtAmt(x.amount)).join(' · ') || '—';
+
+      const paceRows = (si.categoryPace || []).map(cp => {
+        const pct = cp.pctOfBaseline !== null ? Math.min(100, cp.pctOfBaseline) : 0;
+        const color = cp.status === 'err' ? 'var(--expense)' : (cp.status === 'warn' ? 'var(--amber)' : 'var(--income)');
+        return `
+          <div style="margin-bottom:7px;">
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px;">
+              <span><strong>${esc(cp.category)}</strong></span>
+              <span class="num">${fmtAmt(cp.actual)}${cp.baseline ? (' / ' + fmtAmt(cp.baseline) + ' (' + cp.pctOfBaseline + '%)') : ''}</span>
+            </div>
+            <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${color};"></div></div>
+          </div>
+        `;
+      }).join('');
+
+      const newMerchHtml = (si.newMerchants || []).length
+        ? (si.newMerchants || []).map(m => '<span class="badge sky" style="cursor:pointer;" onclick="filterLedgerByMerchant(\'' + escAttr(m.merchant) + '\')">' + esc(m.merchant) + ' · ' + fmtAmt(m.total) + '</span>').join(' ')
+        : '<span class="c-muted">No new merchants detected.</span>';
+
+      const unusualHtml = (si.unusualTxns || []).length
+        ? (si.unusualTxns || []).map(u => `
+            <div class="row-item" onclick="openTxnDetailSheet('${escAttr(u.transactionId)}')">
+              <div class="row-main"><div class="row-title">${esc(u.merchant)} <span class="badge err">${u.ratio ? u.ratio + '× avg' : 'Outlier'}</span></div><div class="row-sub">${esc(u.date)} · ${esc(u.category)}</div></div>
+              <div class="row-amt num c-expense">${fmtAmt(u.amount)}</div>
+            </div>
+          `).join('')
+        : '<div class="c-muted">No unusual spending outliers detected.</div>';
+
+      return `
+        <div class="recon-strip">
+          <div class="recon-cell"><span class="recon-lbl">Month Pace (${pace.elapsedDays}/${pace.daysInMonth}d)</span><span class="recon-val num">${pace.elapsedPct}% elapsed</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Projected Month-End</span><span class="recon-val num c-expense">${fmtAmt(pace.projectedMonthEndSpend)}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Recurring vs One-Time</span><span class="recon-val num">${fmtAmt(rec.recurringAmount)} / ${fmtAmt(rec.oneTimeAmount)}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Small Txns (≤${fmtAmt(sm.threshold)})</span><span class="recon-val num">${sm.count} · ${fmtAmt(sm.total)} (${sm.sharePct}%)</span></div>
+        </div>
+        <div class="c-muted" style="font-size:11px;margin-bottom:8px;"><strong>Nature:</strong> ${esc(natText)} &nbsp;|&nbsp; <strong>Essentiality:</strong> ${esc(essText)}</div>
+        <div style="margin-bottom:10px;"><strong style="font-size:11px;text-transform:uppercase;color:var(--muted);">Category Pace vs Historical Baseline</strong><div style="margin-top:6px;">${paceRows || '<div class="c-muted">No baseline data.</div>'}</div></div>
+        <div style="margin-bottom:10px;"><strong style="font-size:11px;text-transform:uppercase;color:var(--muted);">New Merchants Detected</strong><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">${newMerchHtml}</div></div>
+        <div><strong style="font-size:11px;text-transform:uppercase;color:var(--muted);">Unusual Spending Outliers</strong><div class="list">${unusualHtml}</div></div>
+      `;
+    }
+
+    function renderWealthBody(w) {
+      if (!w) return '<div class="c-muted">Wealth data unavailable.</div>';
+      return `
+        <div class="recon-strip">
+          <div class="recon-cell"><span class="recon-lbl">Liquid Assets</span><span class="recon-val num c-income">${fmtAmt(w.liquidAssets)}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Tracked Investments</span><span class="recon-val num c-invest">${fmtAmt(w.trackedInvestments)}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Card Liabilities</span><span class="recon-val num c-expense">${fmtAmt(w.creditCardLiabilities)}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Tracked Net Worth</span><span class="recon-val num c-teal">${fmtAmt(w.trackedNetWorth)}</span></div>
+        </div>
+        <div class="recon-strip" style="margin-bottom:6px;">
+          <div class="recon-cell"><span class="recon-lbl">Savings Rate</span><span class="recon-val num">${w.savingsRatePct !== null ? (state.masked ? '••%' : w.savingsRatePct + '%') : 'Hidden'}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Investment Rate</span><span class="recon-val num c-invest">${w.investRatePct !== null ? (state.masked ? '••%' : w.investRatePct + '%') : 'Hidden'}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Reserve (Committed)</span><span class="recon-val num c-teal">${w.emergencyReserveMonthsCommitted !== null ? w.emergencyReserveMonthsCommitted + ' mo' : '—'}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Reserve (Avg Living)</span><span class="recon-val num">${w.emergencyReserveMonthsLiving !== null ? w.emergencyReserveMonthsLiving + ' mo' : '—'}</span></div>
+        </div>
+        <div class="c-muted" style="font-size:10.5px;">${esc(w.basisNote)}</div>
+      `;
+    }
+
+    function initTrendsChart(trends, hideInc, targetElId) {
+      const id = targetElId || 'chartTrends';
+      if (!targetElId) disposeChart('trends');
+      const el = document.getElementById(id);
+      if (!el || !trends || !trends.length) return null;
+      const chart = echarts.init(el);
+      if (!targetElId) state.charts.trends = chart;
+
+      const series = [
+        { name: 'Net Spend', type: 'bar', itemStyle: { color: '#F43F5E', borderRadius: [4, 4, 0, 0] }, data: trends.map(t => t.netConsumption) },
+        { name: 'Invest', type: 'bar', itemStyle: { color: '#8B5CF6', borderRadius: [4, 4, 0, 0] }, data: trends.map(t => t.eligibleInvestments) }
+      ];
+      if (!hideInc) {
+        series.unshift({ name: 'Income', type: 'bar', itemStyle: { color: '#10B981', borderRadius: [4, 4, 0, 0] }, data: trends.map(t => t.eligibleIncome) });
+        series.push({ name: 'Savings %', type: 'line', yAxisIndex: 1, smooth: true, itemStyle: { color: '#14B8A6' }, data: trends.map(t => t.savingsRatePct) });
+      }
+
+      chart.setOption({
+        animationDuration: 450,
+        grid: { left: 46, right: hideInc ? 12 : 36, top: 28, bottom: 26 },
+        legend: { top: 0, textStyle: { color: chartTextColor(), fontSize: 10 } },
+        tooltip: { trigger: 'axis', confine: true, backgroundColor: chartTooltipBg(), borderColor: chartTooltipBorder(), textStyle: { color: chartTooltipText(), fontSize: 12 } },
+        xAxis: { type: 'category', data: trends.map(t => t.label), axisLabel: { color: chartTextColor(), fontSize: 10 } },
+        yAxis: [
+          { type: 'value', axisLabel: { color: chartTextColor(), fontSize: 10, formatter: v => fmtAxis(v) }, splitLine: { lineStyle: { color: chartSplitColor() } } },
+          { type: 'value', show: !hideInc, axisLabel: { color: chartTextColor(), fontSize: 10, formatter: '{value}%' }, splitLine: { show: false } }
+        ],
+        series: series
+      });
+      return chart;
+    }
+
+    function openFullScreenChart(chartKey, title) {
+      const modal = document.getElementById('fsChartModal');
+      const titleEl = document.getElementById('fsChartTitle');
+      const canvasEl = document.getElementById('fsChartCanvas');
+      if (!modal || !canvasEl || !state.echartsReady || !window.echarts) return;
+      titleEl.textContent = title || 'Interactive Chart';
+      modal.classList.add('open');
+      disposeChart('fullscreen');
+
+      setTimeout(() => {
+        const a = getActiveAnalytics();
+        const hideInc = state.bootstrap.privacy && state.bootstrap.privacy.hideIncome;
+        const srcChart = state.charts[chartKey];
+        if (srcChart && typeof srcChart.getOption === 'function') {
+          const fsChart = echarts.init(canvasEl);
+          state.charts.fullscreen = fsChart;
+          fsChart.setOption(srcChart.getOption());
+        } else if (chartKey === 'trends' && a) {
+          state.charts.fullscreen = initTrendsChart(a.trends, hideInc, 'fsChartCanvas');
+        }
+      }, 40);
+    }
+
+    function closeFullScreenChart() {
+      disposeChart('fullscreen');
+      const modal = document.getElementById('fsChartModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    // ========================================================================
+    // TAB 4: PLANNING (7/30/60/90-Day Cash Forecast + Scenario Simulator)
+    // ========================================================================
+
+    function renderPlanningTab() {
+      const fc = (state.bootstrap && state.bootstrap.forecast) || null;
+      const a = getActiveAnalytics();
+      const k = (a && a.kpis) || {};
+      const w = (a && a.wealth) || {};
+      const hideInc = state.bootstrap.privacy && state.bootstrap.privacy.hideIncome;
+
+      const milestonesHtml = (fc && fc.milestones || []).map(m => {
+        if (!m) return '';
+        return `
+          <div class="ratio-card">
+            <div class="ratio-top"><span class="ratio-name">Next ${m.horizonDays} Days</span><span class="badge ${m.projectedConfirmed >= 0 ? 'teal' : 'err'}">Forecast</span></div>
+            <div class="ratio-num num ${m.projectedConfirmed >= 0 ? 'c-income' : 'c-expense'}">${fmtAmt(m.projectedConfirmed)}</div>
+            <div class="ratio-sub"><span>${esc(m.date)}</span><span>w/ Unconf: ${fmtAmt(m.projectedWithUnconfirmed)}</span></div>
+          </div>
+        `;
+      }).join('');
+
+      const eventsHtml = (fc && fc.upcomingEvents || []).map(ev => {
+        const cls = ev.kind === 'income' ? 'c-income' : (ev.kind === 'unconfirmed' ? 'c-amber' : 'c-expense');
+        const bCls = ev.kind === 'income' ? 'ok' : (ev.kind === 'unconfirmed' ? 'warn' : 'sky');
+        return `
+          <div class="row-item">
+            <div class="row-main"><div class="row-title">${esc(ev.label)} <span class="badge ${bCls}">${esc(ev.confidence)}</span></div><div class="row-sub">${esc(ev.date)}${ev.account ? ' · ' + esc(ev.account) : ''}</div></div>
+            <div class="row-amt num ${cls}">${fmtAmt(ev.amount)}</div>
+          </div>
+        `;
+      }).join('') || '<div class="c-muted">No upcoming scheduled events found.</div>';
+
+      const assump = (fc && fc.assumptions) || {};
+      const forecastBody = `
+        <div class="ratio-grid" style="margin-bottom:10px;">${milestonesHtml}</div>
+        <div id="chartForecast" class="echart-box"></div>
+        <div class="c-muted" style="font-size:10.5px;margin-top:6px;">
+          <strong>Forecast Assumptions (${esc(assump.confidenceLabel || 'Estimate')}):</strong>
+          Actual Today: ${fmtAmt(fc ? fc.actualTodayLiquid : 0)} · Est. Salary: ${hideInc ? 'Hidden' : fmtAmt(assump.estimatedMonthlySalary)} (Day ${assump.salaryDayOfMonth || 30}) · Confirmed Commitments: ${fmtAmt(assump.confirmedMonthlyCommitments)}/mo · Est. Variable Burn: ${fmtAmt(assump.estimatedDailyVariableSpend)}/day. Forecasts are estimates, not confirmed ledger entries.
+        </div>
+      `;
+
+      const simBody = `
+        <div class="c-muted" style="font-size:11px;margin-bottom:10px;">
+          Explore financial scenarios without modifying any real ledger transactions.
+        </div>
+        <div class="sim-slider-row">
+          <div class="sim-slider-head"><span>Reduce Discretionary Spend</span><span id="simCutLbl" class="c-income">${state.simCutDiscPct}%</span></div>
+          <input type="range" id="simCut" min="0" max="50" step="5" value="${state.simCutDiscPct}">
+        </div>
+        <div class="sim-slider-row">
+          <div class="sim-slider-head"><span>Increase Monthly Investments / SIP</span><span id="simSipLbl" class="c-invest">+${fmtAmt(state.simExtraSip)}/mo</span></div>
+          <input type="range" id="simSip" min="0" max="50000" step="2500" value="${state.simExtraSip}">
+        </div>
+        <div class="sim-slider-row">
+          <div class="sim-slider-head"><span>Extra Monthly Debt Repayment</span><span id="simDebtLbl" class="c-amber">+${fmtAmt(state.simExtraDebt)}/mo</span></div>
+          <input type="range" id="simDebt" min="0" max="50000" step="2500" value="${state.simExtraDebt}">
+        </div>
+        <div class="form-row-2" style="margin-bottom:10px;">
+          <div><label class="field-label">Planned Major Purchase (₹)</label><input type="number" id="simPurchase" step="5000" min="0" value="${state.simMajorPurchase}"></div>
+          <div><label class="field-label">Savings Goal Target (₹)</label><input type="number" id="simTarget" step="25000" min="50000" value="${state.simSavingsTarget}"></div>
+        </div>
+        <div id="simSummaryStrip" class="recon-strip"></div>
+        <div id="chartSimulator" class="echart-box"></div>
+      `;
+
+      document.getElementById('mainView').innerHTML = `
+        <div class="view-animate" style="display:flex;flex-direction:column;gap:10px;">
+          ${fc && fc.shortfallRisk ? '<div class="alert-banner-card err"><div><strong class="c-expense">Projected Cash Buffer Risk</strong><div class="c-muted">Liquid balance projected to dip to ' + fmtAmt(fc.lowestProjectedBalance) + ' on ' + esc(fc.lowestProjectedDate) + '.</div></div><span class="badge err">Forecast Alert</span></div>' : ''}
+          ${renderCollapsibleCard('plan_forecast', 'Predictive Cash Flow (7 / 30 / 60 / 90 Days)', '<span class="badge teal">Actual vs Forecast</span>', forecastBody, '', true)}
+          ${renderCollapsibleCard('plan_simulator', 'Interactive Financial Scenario Simulator', '<span class="badge inv">12-Month What-If</span>', simBody, '', true)}
+          ${renderCollapsibleCard('plan_events', 'Upcoming Cash Events & Payment Clusters', '<span class="badge">' + ((fc && fc.upcomingEvents) ? fc.upcomingEvents.length : 0) + ' events</span>', '<div class="list">' + eventsHtml + '</div>', '', true)}
+        </div>
+      `;
+
+      if (state.echartsReady && window.echarts) {
+        initForecastChart(fc);
+        updateScenarioSimulation();
+      }
+
+      ['simCut', 'simSip', 'simDebt', 'simPurchase', 'simTarget'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', () => {
+          state.simCutDiscPct = Number(document.getElementById('simCut').value) || 0;
+          state.simExtraSip = Number(document.getElementById('simSip').value) || 0;
+          state.simExtraDebt = Number(document.getElementById('simDebt').value) || 0;
+          state.simMajorPurchase = Number(document.getElementById('simPurchase').value) || 0;
+          state.simSavingsTarget = Number(document.getElementById('simTarget').value) || 500000;
+          document.getElementById('simCutLbl').textContent = state.simCutDiscPct + '%';
+          document.getElementById('simSipLbl').textContent = '+' + fmtAmt(state.simExtraSip) + '/mo';
+          document.getElementById('simDebtLbl').textContent = '+' + fmtAmt(state.simExtraDebt) + '/mo';
+          updateScenarioSimulation();
+        });
+      });
+    }
+
+    function initForecastChart(fc) {
+      disposeChart('forecast');
+      const el = document.getElementById('chartForecast');
+      if (!el || !fc || !fc.dailySeries || !fc.dailySeries.length) return;
+      const chart = echarts.init(el);
+      state.charts.forecast = chart;
+
+      chart.setOption({
+        animationDuration: 450,
+        grid: { left: 48, right: 12, top: 26, bottom: 24 },
+        legend: { top: 0, textStyle: { color: chartTextColor(), fontSize: 10 } },
+        tooltip: { trigger: 'axis', confine: true, backgroundColor: chartTooltipBg(), borderColor: chartTooltipBorder(), textStyle: { color: chartTooltipText(), fontSize: 12 } },
+        xAxis: { type: 'category', data: fc.dailySeries.map(d => d.date.slice(5)), axisLabel: { color: chartTextColor(), fontSize: 9.5 } },
+        yAxis: { type: 'value', axisLabel: { color: chartTextColor(), fontSize: 9.5, formatter: v => fmtAxis(v) }, splitLine: { lineStyle: { color: chartSplitColor() } } },
+        series: [
+          { name: 'Confirmed Forecast', type: 'line', smooth: true, itemStyle: { color: '#14B8A6' }, areaStyle: { color: 'rgba(20,184,166,0.12)' }, data: fc.dailySeries.map(d => d.confirmed) },
+          { name: 'Incl. Unconfirmed EMI', type: 'line', smooth: true, lineStyle: { type: 'dashed' }, itemStyle: { color: '#F59E0B' }, data: fc.dailySeries.map(d => d.withPending) }
+        ]
+      });
+    }
+
+    function updateScenarioSimulation() {
+      const fc = (state.bootstrap && state.bootstrap.forecast) || {};
+      const a = getActiveAnalytics();
+      const w = (a && a.wealth) || {};
+      const hideInc = state.bootstrap.privacy && state.bootstrap.privacy.hideIncome;
+
+      const baseStart = w.trackedNetWorth || fc.actualTodayLiquid || 0;
+      const baseIncome = hideInc ? 0 : ((fc.assumptions && fc.assumptions.estimatedMonthlySalary) || (a && a.kpis ? a.kpis.eligibleIncome : 0) || 0);
+      const baseCommitted = (fc.assumptions && fc.assumptions.confirmedMonthlyCommitments) || 60000;
+      const baseVariable = ((fc.assumptions && fc.assumptions.estimatedDailyVariableSpend) || 1500) * 30;
+      const baseMonthlyNet = hideInc ? 0 : round2Val(baseIncome - baseCommitted - baseVariable);
+
+      const monthlySavedFromCut = round2Val(baseVariable * (state.simCutDiscPct / 100));
+      const simMonthlyWealthGain = round2Val(baseMonthlyNet + monthlySavedFromCut + state.simExtraSip + state.simExtraDebt);
+
+      const labels = [];
+      const baseLine = [];
+      const simLine = [];
+      let curBase = baseStart;
+      let curSim = baseStart - state.simMajorPurchase;
+      for (let m = 1; m <= 12; m++) {
+        labels.push('M+' + m);
+        curBase = round2Val(curBase + baseMonthlyNet);
+        curSim = round2Val(curSim + simMonthlyWealthGain);
+        baseLine.push(curBase);
+        simLine.push(curSim);
+      }
+
+      const monthsToGoal = simMonthlyWealthGain > 0
+        ? Math.max(0, Math.ceil((state.simSavingsTarget - Math.max(0, baseStart - state.simMajorPurchase)) / simMonthlyWealthGain))
+        : null;
+
+      const strip = document.getElementById('simSummaryStrip');
+      if (strip) {
+        strip.innerHTML = `
+          <div class="recon-cell"><span class="recon-lbl">Monthly Spend Cut</span><span class="recon-val num c-income">+${fmtAmt(monthlySavedFromCut)}/mo</span></div>
+          <div class="recon-cell"><span class="recon-lbl">12M Baseline Net</span><span class="recon-val num">${hideInc ? 'Hidden' : fmtAmt(baseLine[11])}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">12M Simulated Net</span><span class="recon-val num c-teal">${hideInc ? 'Hidden' : fmtAmt(simLine[11])}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Goal (${fmtAxis(state.simSavingsTarget)})</span><span class="recon-val num c-invest">${monthsToGoal !== null ? (monthsToGoal + ' mo') : 'Adjust'}</span></div>
+        `;
+      }
+
+      disposeChart('simulator');
+      const el = document.getElementById('chartSimulator');
+      if (!el || !state.echartsReady || !window.echarts) return;
+      const chart = echarts.init(el);
+      state.charts.simulator = chart;
+      chart.setOption({
+        animationDuration: 350,
+        grid: { left: 48, right: 12, top: 26, bottom: 24 },
+        legend: { top: 0, textStyle: { color: chartTextColor(), fontSize: 10 } },
+        tooltip: { trigger: 'axis', confine: true, backgroundColor: chartTooltipBg(), borderColor: chartTooltipBorder(), textStyle: { color: chartTooltipText(), fontSize: 12 } },
+        xAxis: { type: 'category', data: labels, axisLabel: { color: chartTextColor(), fontSize: 10 } },
+        yAxis: { type: 'value', axisLabel: { color: chartTextColor(), fontSize: 9.5, formatter: v => fmtAxis(v) }, splitLine: { lineStyle: { color: chartSplitColor() } } },
+        series: [
+          { name: 'Baseline Path', type: 'line', lineStyle: { type: 'dashed' }, itemStyle: { color: '#94A3B8' }, data: baseLine },
+          { name: 'Simulated Path', type: 'line', smooth: true, itemStyle: { color: '#10B981' }, areaStyle: { color: 'rgba(16,185,129,0.14)' }, data: simLine }
+        ]
+      });
+    }
+
+    // ========================================================================
+    // TAB 5: DATA INTEGRITY & ROOT-CAUSE EXCEPTION CENTRE
+    // ========================================================================
+
+    function renderIntegrityTab() {
+      const dq = (state.bootstrap && state.bootstrap.dataIntegrity) || {};
+      const archived = (state.bootstrap && state.bootstrap.archivedItems) || [];
+      const a = getActiveAnalytics();
+      const wf = (a && a.waterfall) || {};
+      const reconGap = round2Val((wf.liveConfigBalance || 0) - (wf.expectedClosing || 0));
+
+      const kpiStrip = `
+        <div class="recon-strip" style="margin-bottom:0;">
+          <div class="recon-cell"><span class="recon-lbl">Parse Success Rate</span><span class="recon-val num c-income">${dq.parseSuccessPct !== undefined ? dq.parseSuccessPct + '%' : '—'}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Unresolved Exceptions</span><span class="recon-val num ${dq.unresolvedCount > 0 ? 'c-amber' : 'c-income'}">${dq.unresolvedCount || 0}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Unknown Merchants</span><span class="recon-val num ${dq.unknownMerchants > 0 ? 'c-amber' : 'c-income'}">${dq.unknownMerchants || 0}</span></div>
+          <div class="recon-cell"><span class="recon-lbl">Reconciliation Status</span><span class="recon-val num ${Math.abs(reconGap) < 1 ? 'c-income' : 'c-amber'}">${Math.abs(reconGap) < 1 ? 'Matched (₹0)' : 'Gap ' + fmtAmt(reconGap)}</span></div>
+        </div>
+      `;
+
+      const rootCauses = dq.rootCauses || [];
+      const groupedHtml = rootCauses.length
+        ? rootCauses.map((rc, idx) => {
+            const sevCls = rc.severity === 'Critical' ? 'err' : (rc.severity === 'High' ? 'warn' : 'sky');
+            const itemsList = (rc.items || []).map(item => `
+              <div class="row-item" onclick="openQueueItemDrawer('${escAttr(rc.bucket)}', '${escAttr(item.caseId)}')">
+                <div class="row-main">
+                  <div class="row-title">${esc(item.title)} <span class="badge ${sevCls}">${esc(item.statusBadge || rc.severity)}</span></div>
+                  <div class="row-sub">${esc(item.date)} · ${esc(item.sheetHint || '')}</div>
+                </div>
+                <div class="row-amt">
+                  ${item.amount !== null && item.amount !== undefined ? '<span class="num">' + fmtAmt(item.amount) + '</span>' : ''}
+                  <button class="pill" style="padding:3px 9px;font-size:10px;" onclick="event.stopPropagation(); openQueueItemDrawer('${escAttr(rc.bucket)}', '${escAttr(item.caseId)}')">Resolve</button>
+                </div>
+              </div>
+            `).join('');
+
+            return renderCollapsibleCard(
+              'dq_rc_' + idx,
+              rc.severity + ' · ' + truncateSankeyLabel(rc.cause, 44),
+              '<span class="badge ' + sevCls + '">' + rc.count + ' items</span>',
+              '<div class="c-muted" style="font-size:11px;margin-bottom:6px;">Window: ' + esc(rc.oldestDate || '—') + ' to ' + esc(rc.newestDate || '—') + ' · Root cause: ' + esc(rc.cause) + '</div><div class="list">' + itemsList + '</div>',
+              '',
+              true
+            );
+          }).join('')
+        : '<div class="card c-income">All clear! Zero open exceptions, parse failures, or conflicts.</div>';
+
+      const archBody = '<div class="list">' + (archived.map(ar => `
+        <div class="row-item">
+          <div class="row-main"><div class="row-title">${esc(ar.merchant)}</div><div class="row-sub">${esc(ar.date)} · ${esc(ar.reason || 'Archived')}</div></div>
+          <div class="row-amt"><span class="num">${fmtAmt(ar.amount)}</span>${ar.transactionId ? '<button class="pill" onclick="restoreTransaction(\'' + escAttr(ar.transactionId) + '\')">Restore</button>' : ''}</div>
+        </div>
+      `).join('') || '<div class="c-muted">No archived records.</div>') + '</div>';
+
+      document.getElementById('mainView').innerHTML = `
+        <div class="view-animate" style="display:flex;flex-direction:column;gap:10px;">
+          ${kpiStrip}
+          <div class="c-muted" style="font-size:11px;">
+            Total Sources: <strong>${dq.totalSources || 0}</strong> · Canonical Txns: <strong>${dq.canonicalTxns || 0}</strong> · Auto-Suppressed Dupes: <strong>${dq.suppressedDuplicates || 0}</strong> · Ignored OTPs: <strong>${dq.ignoredNonFinancial || 0}</strong>
+          </div>
+          ${groupedHtml}
+          ${renderCollapsibleCard('dq_archived', 'Rejected & Archived Log', '<span class="badge">' + archived.length + '</span>', archBody, '', true)}
+        </div>
+      `;
+    }
+
+    // ========================================================================
+    // EXECUTIVE REPORT & PRESENTATION MODE (With Synthetic Demo & Mask Toggle)
+    // ========================================================================
+
+    function toggleReportDemoMode() {
+      state.reportDemoMode = !state.reportDemoMode;
+      openExecutiveReportSheet();
+    }
+
+    function openExecutiveReportSheet() {
+      const a = getActiveAnalytics();
+      if (!a) return;
+      const demo = state.reportDemoMode;
+      const k = demo ? { eligibleIncome: 150000, reimbursements: 12000, netConsumption: 58000, eligibleInvestments: 35000, operatingSurplus: 57000, cardSettlements: 28000 } : a.kpis;
+      const w = demo ? { liquidAssets: 245000, trackedInvestments: 420000, creditCardLiabilities: 0, trackedNetWorth: 665000, emergencyReserveMonthsCommitted: 4.5 } : (a.wealth || {});
+      const dq = (state.bootstrap && state.bootstrap.dataIntegrity) || {};
+      const fc = (state.bootstrap && state.bootstrap.forecast) || {};
+      const m30 = fc.milestones ? fc.milestones[1] : null;
+      const story = a.story || {};
+      const fmtR = v => demo
+        ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(v) || 0)
+        : fmtAmt(v);
+
+      openSheet('Executive Financial Intelligence Report', `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <span class="badge ${demo ? 'inv' : 'teal'}">${demo ? 'Synthetic Demo Mode (Safe to Present)' : ('Live Period: ' + esc(state.period) + ' · ' + esc(state.viewMode))}</span>
+          <div style="display:flex;gap:6px;">
+            <button class="pill ${demo ? 'active' : ''}" onclick="toggleReportDemoMode()">${demo ? 'Switch to Live' : 'Synthetic Demo'}</button>
+            <button class="pill" onclick="window.print()">Print / PDF</button>
+          </div>
+        </div>
+
+        <div class="report-section">
+          <div class="story-box-title">1. Overall Financial Position</div>
+          <div class="kv"><span>Verified Income</span><strong class="num c-income">${fmtR(k.eligibleIncome)}</strong></div>
+          <div class="kv"><span>Operating Consumption</span><strong class="num c-expense">${fmtR(k.netConsumption)}</strong></div>
+          <div class="kv"><span>Investments & SIPs</span><strong class="num c-invest">${fmtR(k.eligibleInvestments)}</strong></div>
+          <div class="kv"><span>Operating Surplus</span><strong class="num ${k.operatingSurplus >= 0 ? 'c-income' : 'c-expense'}">${fmtR(k.operatingSurplus)}</strong></div>
+          <div class="kv"><span>Tracked Net Worth / Liquid Cash</span><strong class="num c-teal">${fmtR(w.trackedNetWorth)} / ${fmtR(w.liquidAssets)}</strong></div>
+        </div>
+
+        <div class="report-section">
+          <div class="story-box-title">2. Key Drivers & Narrative</div>
+          <ul class="story-bullet">
+            ${demo
+              ? '<li>Operating consumption held at 38.7% of base income (within 40% benchmark).</li><li>Investment contribution reached 23.3%, building ₹57,000 net surplus.</li><li>Top 3 categories: Housing (36%), Groceries (22%), Healthcare (14%).</li>'
+              : ((story.whatHappened || []).concat(story.whyItHappened || []).map(x => '<li>' + esc(x) + '</li>').join(''))}
+          </ul>
+        </div>
+
+        <div class="report-section">
+          <div class="story-box-title">3. Forward Outlook & Risk</div>
+          <div class="kv"><span>30-Day Forecasted Liquid Balance</span><strong class="num">${demo ? '₹2,82,000' : (m30 ? fmtAmt(m30.projectedConfirmed) : '—')}</strong></div>
+          <div class="kv"><span>Emergency Reserve Coverage</span><strong class="num">${w.emergencyReserveMonthsCommitted !== null && w.emergencyReserveMonthsCommitted !== undefined ? w.emergencyReserveMonthsCommitted + ' months' : '—'}</strong></div>
+          <div class="kv"><span>Credit Card Liabilities</span><strong class="num">${fmtR(w.creditCardLiabilities)}</strong></div>
+        </div>
+
+        <div class="report-section">
+          <div class="story-box-title">4. Data Integrity & Trust</div>
+          <div class="kv"><span>Automated Parse Success</span><strong>${demo ? '98.5%' : (dq.parseSuccessPct + '%')}</strong></div>
+          <div class="kv"><span>Open Exceptions / Review Items</span><strong>${demo ? '0' : (dq.unresolvedCount || 0)}</strong></div>
+          <div class="kv"><span>Accounting Rules</span><span class="badge ok">CC Settlements & Transfers Isolated</span></div>
+        </div>
+      `);
+    }
+
+  </script>
+</body>
+</html>

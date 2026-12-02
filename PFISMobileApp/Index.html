@@ -499,6 +499,9 @@
       simMajorPurchase: 0,
       simSavingsTarget: 500000,
       reportDemoMode: false,
+      lastSyncMs: 0,
+      isSyncing: false,
+      autoSyncTimer: null,
       loaderTimer: null
     };
 
@@ -507,7 +510,26 @@
       bindEvents();
       loadEChartsScript();
       loadBootstrap();
+      startLiveSyncWatchers();
     });
+
+    function startLiveSyncWatchers() {
+      const triggerIfStale = () => {
+        if (document.visibilityState !== 'visible' || state.isSyncing) return;
+        const ageMs = Date.now() - (state.lastSyncMs || 0);
+        if (ageMs > 60000) {
+          loadBootstrap(state.period, state.viewMode, true);
+        }
+      };
+      document.addEventListener('visibilitychange', triggerIfStale);
+      window.addEventListener('focus', triggerIfStale);
+      if (state.autoSyncTimer) clearInterval(state.autoSyncTimer);
+      state.autoSyncTimer = setInterval(() => {
+        if (document.visibilityState === 'visible' && !state.isSyncing && state.bootstrap) {
+          loadBootstrap(state.period, state.viewMode, true);
+        }
+      }, 300000);
+    }
 
     function loadEChartsScript() {
       if (window.echarts) { state.echartsReady = true; return; }
@@ -607,20 +629,40 @@
       if (state.loaderTimer) { clearInterval(state.loaderTimer); state.loaderTimer = null; }
     }
 
-    function loadBootstrap(period, viewMode) {
-      startAnimatedLoader();
+    function loadBootstrap(period, viewMode, silent) {
+      if (state.isSyncing) return;
+      state.isSyncing = true;
+      const freshEl = document.getElementById('freshnessLabel');
+      if (silent && state.bootstrap) {
+        if (freshEl) freshEl.textContent = 'Syncing live sheet...';
+      } else {
+        startAnimatedLoader();
+      }
       google.script.run
         .withSuccessHandler(res => {
+          state.isSyncing = false;
           stopAnimatedLoader();
           if (!res || !res.success) {
-            renderErrorBanner(res && res.error ? res.error : 'Failed to load PFIS data.');
+            const errMsg = (res && res.error) ? String(res.error) : 'Failed to load PFIS data.';
+            if (/session expired/i.test(errMsg)) {
+              window.location.reload();
+              return;
+            }
+            if (!silent || !state.bootstrap) renderErrorBanner(errMsg);
             return;
           }
+          state.lastSyncMs = Date.now();
           applyBootstrapData(res.data, res.meta);
         })
         .withFailureHandler(err => {
+          state.isSyncing = false;
           stopAnimatedLoader();
-          renderErrorBanner(err.message || 'Server error.');
+          const errMsg = (err && err.message) ? String(err.message) : 'Server error.';
+          if (/session expired/i.test(errMsg)) {
+            window.location.reload();
+            return;
+          }
+          if (!silent || !state.bootstrap) renderErrorBanner(errMsg);
         })
         .PFIS_MOBILE_GET_BOOTSTRAP({
           sessionTicket: SESSION_TICKET,

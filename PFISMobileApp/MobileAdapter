@@ -1586,6 +1586,33 @@ function PFIS_MOBILE_ADD_ACCOUNT_RECORD(request) {
 // Single-Pass Accounting & ECharts Visualization Builders
 // ============================================================================
 
+/**
+ * Returns true if a transaction is an internal self-transfer that should be
+ * excluded from operating income and consumption.
+ * Matches Google Sheet Dashboard & Monthly Summary logic: only rows with
+ * Is Internal Transfer = TRUE (or generic category "Transfers") are excluded.
+ * External UPI/IMPS transfer outflows with real categories (e.g. H610 Rent,
+ * H610 Garbage, Daily Milk, Debt Service) are real operating outflows.
+ */
+function isExcludedTransfer_(t) {
+  if (!t) return false;
+  if (t.isInternalTransfer) return true;
+  if (t.txnType === 'transfer' && (t.categoryKey === 'transfers' || t.categoryKey === 'credit card payments' || t.categoryKey === 'investment & savings')) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Returns true if a transaction represents a real operating/debt spend outflow
+ * (including external non-internal transfers categorized to living/debt categories).
+ */
+function isSpendOutflow_(t) {
+  if (!t || t.isExcluded || t.isCardPayment || t.isInvestment || isExcludedTransfer_(t)) return false;
+  if (t.signedAmount >= 0) return false;
+  return t.txnType === 'expense' || t.txnType === 'transfer';
+}
+
 function createEmptyAccounting_(period) {
   return {
     period: period,
@@ -1645,20 +1672,20 @@ function aggregatePeriodsByMode_(transactions, periods, mode) {
         acc.cardSettlements += amt;
       } else if (t.isInvestment || t.txnType === 'investment') {
         acc.eligibleInvestments += amt;
-      } else if (t.isInternalTransfer || t.txnType === 'transfer') {
+      } else if (isExcludedTransfer_(t)) {
         acc.internalTransfers += amt;
-      } else if (t.txnType === 'income') {
+      } else if (t.txnType === 'income' || (t.txnType === 'transfer' && t.signedAmount > 0)) {
         const incAmt = t.signedAmount > 0 ? t.signedAmount : amt;
         if (t.categoryKey === 'reimbursements & allowances') {
           acc.reimbursements += incAmt;
-        } else if (t.categoryKey === 'family & household' || t.categoryKey === 'transfers' || t.categoryKey === 'credit card payments' || t.categoryKey === 'opening balance') {
+        } else if (t.txnType === 'transfer' || t.categoryKey === 'family & household' || t.categoryKey === 'transfers' || t.categoryKey === 'credit card payments' || t.categoryKey === 'opening balance') {
           acc.otherInflows += incAmt;
         } else {
           acc.eligibleIncome += incAmt;
         }
       } else if (t.txnType === 'refund' || (t.txnType === 'expense' && t.signedAmount > 0)) {
         acc.refunds += amt;
-      } else if (t.txnType === 'expense') {
+      } else if (isSpendOutflow_(t)) {
         if (t.categoryKey === 'debt service') {
           acc.debtService += amt;
         } else {
@@ -1748,8 +1775,7 @@ function buildSankeyData_(monthTxns, kpis, categories, merchants, hideIncome) {
 
       const catMerchants = {};
       monthTxns.forEach(t => {
-        if (t.isExcluded || t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-        if (t.txnType !== 'expense' || t.signedAmount >= 0 || t.category !== c.category) return;
+        if (!isSpendOutflow_(t) || t.category !== c.category) return;
         const m = t.merchantDisplay || 'Other';
         catMerchants[m] = (catMerchants[m] || 0) + Math.abs(t.signedAmount);
       });
@@ -1846,7 +1872,7 @@ function buildWaterfallData_(kpis, accounts, configBaselines, hideIncome, modeTx
           } else {
             cashIncome += t.signedAmount;
           }
-        } else if (t.txnType === 'expense' && t.categoryKey === 'debt service') {
+        } else if (isSpendOutflow_(t) && t.categoryKey === 'debt service') {
           cashDebt += t.signedAmount;
         } else {
           cashDirectSpend += t.signedAmount;
@@ -1901,8 +1927,7 @@ function buildTreemapData_(monthTxns, categories, monthlySummary, period) {
   const children = categories.slice(0, 12).map(c => {
     const merchMap = {};
     monthTxns.forEach(t => {
-      if (t.isExcluded || t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-      if (t.txnType !== 'expense' || t.signedAmount >= 0 || t.category !== c.category) return;
+      if (!isSpendOutflow_(t) || t.category !== c.category) return;
       const m = t.merchantDisplay || 'Unknown';
       merchMap[m] = (merchMap[m] || 0) + Math.abs(t.signedAmount);
     });
@@ -1929,8 +1954,7 @@ function buildHeatmapData_(monthTxns, period, recurringObligations) {
   let maxDaily = 0;
 
   monthTxns.forEach(t => {
-    if (t.isExcluded || t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-    if (t.txnType !== 'expense' || t.signedAmount >= 0) return;
+    if (!isSpendOutflow_(t)) return;
     if (!t.dateStr) return;
     const amt = Math.abs(t.signedAmount);
     dailyMap[t.dateStr] = round2_((dailyMap[t.dateStr] || 0) + amt);
@@ -1997,8 +2021,7 @@ function buildCategoryDowMatrix_(monthTxns, categories) {
   let maxCell = 0;
 
   (monthTxns || []).forEach(t => {
-    if (t.isExcluded || t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-    if (t.txnType !== 'expense' || t.signedAmount >= 0) return;
+    if (!isSpendOutflow_(t)) return;
     const cPos = catIdx[t.category];
     if (cPos === undefined || !t.dateStr) return;
     const parts = t.dateStr.split('-');
@@ -2051,23 +2074,23 @@ function buildLongRunTrajectory_(modeTxns, allPeriods, categoryMap, hideIncome) 
     const m = byMonth[p];
     const amt = Math.abs(t.signedAmount);
 
-    if (t.isCardPayment || t.txnType === 'card_payment' || t.isInternalTransfer || t.txnType === 'transfer') {
+    if (t.isCardPayment || t.txnType === 'card_payment' || isExcludedTransfer_(t)) {
       return;
     }
     if (t.isInvestment || t.txnType === 'investment') {
       m.investments += amt;
-    } else if (t.txnType === 'income') {
+    } else if (t.txnType === 'income' || (t.txnType === 'transfer' && t.signedAmount > 0)) {
       const incAmt = t.signedAmount > 0 ? t.signedAmount : amt;
       if (t.categoryKey === 'reimbursements & allowances') {
         m.reimbursements += incAmt;
-      } else if (t.categoryKey !== 'family & household' && t.categoryKey !== 'transfers' && t.categoryKey !== 'opening balance') {
+      } else if (t.txnType === 'income' && t.categoryKey !== 'family & household' && t.categoryKey !== 'transfers' && t.categoryKey !== 'opening balance') {
         m.income += incAmt;
       }
     } else if (t.txnType === 'refund' || (t.txnType === 'expense' && t.signedAmount > 0)) {
       m.netSpend -= amt;
       const cat = t.category || 'Other';
       m.categories[cat] = (m.categories[cat] || 0) - amt;
-    } else if (t.txnType === 'expense' && t.categoryKey !== 'debt service') {
+    } else if (isSpendOutflow_(t) && t.categoryKey !== 'debt service') {
       m.netSpend += amt;
       const cat = t.category || 'Other';
       m.categories[cat] = (m.categories[cat] || 0) + amt;
@@ -2245,13 +2268,13 @@ function buildExecutiveInsights_(kpis, accounts, obligations, allTxns, hideIncom
   (allTxns || []).forEach(t => {
     if (t.isExcluded) return;
     const amt = Math.abs(t.signedAmount);
-    if (t.isCardPayment || t.txnType === 'card_payment' || t.isInternalTransfer || t.txnType === 'transfer') return;
+    if (t.isCardPayment || t.txnType === 'card_payment' || isExcludedTransfer_(t)) return;
     if (t.isInvestment || t.txnType === 'investment') cumInvest += amt;
     else if (t.txnType === 'income' && t.categoryKey !== 'reimbursements & allowances' && t.categoryKey !== 'family & household' && t.categoryKey !== 'transfers' && t.categoryKey !== 'opening balance') {
       cumIncome += (t.signedAmount > 0 ? t.signedAmount : amt);
     } else if (t.txnType === 'refund' || (t.txnType === 'expense' && t.signedAmount > 0)) {
       cumSpend -= amt;
-    } else if (t.txnType === 'expense' && t.categoryKey !== 'debt service') {
+    } else if (isSpendOutflow_(t) && t.categoryKey !== 'debt service') {
       cumSpend += amt;
     }
   });
@@ -2325,8 +2348,7 @@ function getPfisBenchmarksConfig_() {
 
 function buildSpendingAndBudgetIntel_(monthTxns, allModeTxns, period, categories, categoryMap, monthlySummary, hideIncome, cfg) {
   const expenses = (monthTxns || []).filter(t =>
-    !t.isExcluded && !t.isCardPayment && !t.isInvestment && !t.isInternalTransfer &&
-    t.txnType === 'expense' && t.signedAmount < 0 && t.categoryKey !== 'debt service'
+    isSpendOutflow_(t) && t.categoryKey !== 'debt service'
   );
 
   // 1. Recurring vs One-time
@@ -2346,8 +2368,7 @@ function buildSpendingAndBudgetIntel_(monthTxns, allModeTxns, period, categories
   const allPriorPeriods = {};
 
   (allModeTxns || []).forEach(t => {
-    if (t.isExcluded || t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-    if (t.txnType !== 'expense' || t.signedAmount >= 0 || t.categoryKey === 'debt service') return;
+    if (!isSpendOutflow_(t) || t.categoryKey === 'debt service') return;
     const p = t.activePeriod || t.period;
     if (!p || p >= period) return;
     allPriorPeriods[p] = true;
@@ -2477,9 +2498,9 @@ function buildWealthIntelligence_(accounts, kpis, obligations, allTxns, hideInco
     const amt = Math.abs(t.signedAmount);
     if (t.isInvestment || t.txnType === 'investment') {
       cumulativeInvestments += amt;
-    } else if (t.txnType === 'expense' && t.categoryKey === 'debt service') {
+    } else if (isSpendOutflow_(t) && t.categoryKey === 'debt service') {
       cumulativeDebtPaid += amt;
-    } else if (!t.isCardPayment && !t.isInternalTransfer && t.txnType === 'expense' && t.signedAmount < 0) {
+    } else if (isSpendOutflow_(t)) {
       totalLivingSpend += amt;
       if (t.period) totalLivingMonths[t.period] = true;
     }
@@ -2545,8 +2566,7 @@ function buildCashFlowForecast_(accounts, obligations, allTxns, hideIncome, cfg)
 
   // Estimate non-committed variable daily spend from last 60 days of non-recurring expenses
   const nonRecExp = (allTxns || []).filter(t =>
-    !t.isExcluded && !t.isRecurring && !t.isCardPayment && !t.isInvestment && !t.isInternalTransfer &&
-    t.txnType === 'expense' && t.signedAmount < 0 && t.categoryKey !== 'debt service' &&
+    !t.isRecurring && isSpendOutflow_(t) && t.categoryKey !== 'debt service' &&
     Math.abs(t.signedAmount) < 25000 // exclude one-off major medical/capital outliers from baseline daily burn
   );
   const uniqueDays = {};
@@ -2862,13 +2882,12 @@ function buildSpendSection_(ctx, period, req, hideIncome) {
   const filterMerchant = String(req.merchant || '').trim().toLowerCase();
 
   const spendTxns = monthTxns
-    .filter(t => !t.isCardPayment && !t.isInvestment && !t.isInternalTransfer)
-    .filter(t => t.txnType === 'expense' || t.txnType === 'refund')
+    .filter(t => isSpendOutflow_(t) || (!t.isExcluded && !t.isCardPayment && !t.isInvestment && !isExcludedTransfer_(t) && t.txnType === 'refund'))
     .filter(t => !filterCat || t.categoryKey === filterCat)
     .filter(t => !filterMerchant || t.merchantDisplay.toLowerCase() === filterMerchant)
     .sort((a, b) => b.sortTs - a.sortTs);
 
-  const expenseCount = spendTxns.filter(t => t.txnType === 'expense' && t.signedAmount < 0).length;
+  const expenseCount = spendTxns.filter(t => isSpendOutflow_(t)).length;
   const avgTxnSize = expenseCount > 0 ? round2_(kpis.grossExpenses / expenseCount) : 0;
 
   return {
@@ -3049,8 +3068,8 @@ function buildReviewCases_(transactions, sources, categoryMap, hideIncome) {
     else if (isDup) bucket = 'duplicate_candidate';
     else if (isProv) bucket = 'provisional';
     else if (isPending) bucket = 'transaction_review';
-    else if (missingCat && (t.txnType === 'expense' || t.txnType === 'refund')) bucket = 'missing_category';
-    else if (!t.dateStr || t.datePrecision === 'UNKNOWN' || t.datePrecision === 'DATE_ONLY') bucket = 'data_quality';
+    else if (missingCat && (isSpendOutflow_(t) || t.txnType === 'refund')) bucket = 'missing_category';
+    else if (!t.dateStr || t.datePrecision === 'UNKNOWN') bucket = 'data_quality';
 
     if (bucket) {
       const dedupKey = 'TXN:' + (t.transactionId || t.rowNum);
@@ -3128,8 +3147,8 @@ function buildCategoryBreakdown_(txns, categoryMap) {
   let totalNet = 0;
 
   txns.forEach(t => {
-    if (t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-    if (t.txnType !== 'expense' && t.txnType !== 'refund') return;
+    const isRef = !t.isExcluded && !t.isCardPayment && !t.isInvestment && !isExcludedTransfer_(t) && (t.txnType === 'refund' || (t.txnType === 'expense' && t.signedAmount > 0));
+    if (!isSpendOutflow_(t) && !isRef) return;
     if (t.categoryKey === 'debt service') return;
 
     const cat = t.category || 'Unknown';
@@ -3173,8 +3192,7 @@ function buildCategoryBreakdown_(txns, categoryMap) {
 function buildTopMerchants_(txns) {
   const map = {};
   txns.forEach(t => {
-    if (t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-    if (t.txnType !== 'expense' || t.signedAmount >= 0) return;
+    if (!isSpendOutflow_(t)) return;
     const m = t.merchantDisplay || 'Unknown';
     if (!map[m]) {
       map[m] = { merchant: m, totalSpend: 0, count: 0, category: t.category || 'Unknown' };
@@ -3196,8 +3214,7 @@ function buildTopMerchants_(txns) {
 function buildDimensionSplit_(txns, categoryMap, fieldName) {
   const totals = { Fixed: 0, Variable: 0, Essential: 0, Discretionary: 0, Unknown: 0 };
   txns.forEach(t => {
-    if (t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-    if (t.txnType !== 'expense' || t.signedAmount >= 0) return;
+    if (!isSpendOutflow_(t)) return;
     const meta = categoryMap[t.categoryKey] || {};
     const val = meta[fieldName] || 'Unknown';
     totals[val] = (totals[val] || 0) + Math.abs(t.signedAmount);
@@ -3221,8 +3238,7 @@ function buildInstrumentMix_(txns) {
   const map = {};
   let total = 0;
   txns.forEach(t => {
-    if (t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-    if (t.txnType !== 'expense' || t.signedAmount >= 0 || t.categoryKey === 'debt service') return;
+    if (!isSpendOutflow_(t) || t.categoryKey === 'debt service') return;
     const inst = t.instrument || t.accountType || 'Other';
     if (!map[inst]) map[inst] = { instrument: inst, amount: 0, count: 0 };
     const amt = Math.abs(t.signedAmount);
@@ -3247,8 +3263,7 @@ function buildDayOfWeekSpend_(txns) {
   const buckets = labels.map(l => ({ day: l, amount: 0, count: 0 }));
 
   txns.forEach(t => {
-    if (t.isCardPayment || t.isInvestment || t.isInternalTransfer) return;
-    if (t.txnType !== 'expense' || t.signedAmount >= 0 || t.categoryKey === 'debt service') return;
+    if (!isSpendOutflow_(t) || t.categoryKey === 'debt service') return;
     if (!t.dateStr) return;
     const parts = t.dateStr.split('-');
     if (parts.length !== 3) return;
